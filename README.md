@@ -41,6 +41,13 @@ To know which providers can facilitate a specific swap you should perform an est
 >
 > Notice that to identify the networks we use the Chain ID, currently there are two special cases where we don't use it. These are Bitcoin and the Lightning Network. For Bitcoin it must be passed `BTC` as Chain ID and for the Lightning Network `LN`. The differentiation between testnet and mainnet is done through the token (`BTC` or `tBTC`).
 
+`estimateSwapWithUsdFees` returns the same estimations with a `usdFees` field: each fee in USD, plus `networkUsd`, `serviceUsd` and `totalUsd`. It accepts optional prices in the `getPrices` format and fetches only the missing ones. If any fee cannot be priced, the totals are `null` and `fullyPriced` is `false`. `getSwapStatusWithUsdFees(id, prices)` does the same for a swap's `usedFees`.
+```javascript
+    const prices = await sdk.getPrices({ currencies: 'BTC,RBTC,USDC,USDT0' })
+    const estimations = await sdk.estimateSwapWithUsdFees({ /* same args as estimateSwap */ }, prices)
+    estimations[0].usdFees.totalUsd
+```
+
 You can also fetch the limits of a specific pair to know what is the minimum and maximum amounts you can swap for a specific pair.
 ```javascript
     const args: SwapLimitsArgs = {
