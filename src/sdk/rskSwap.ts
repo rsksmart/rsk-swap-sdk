@@ -26,6 +26,12 @@ import { getProvider } from './getProvider'
 import { executeSwap } from './executeSwap'
 import { getSwapLimits, type SwapLimitsArgs } from './getLimits'
 import { getPrices, type GetPricesArgs } from './getPrices'
+import {
+  estimateSwapWithUsdFees,
+  getSwapWithUsdFees,
+  type SwapEstimationWithUsdFees,
+  type SwapWithUsdFees
+} from './usdFees'
 import { listTokens } from './listTokens'
 import { type SwapAction, type SwapWithAction } from '../providers/types'
 import { ProviderClientResolver } from '../providers/resolver'
@@ -62,7 +68,7 @@ export class RskSwapSDK {
    * @param { BlockchainConnection } connection Connection to the blockchain where the payments will be executed.
    * @param { RskSwapSDKOptions } options Optional SDK configuration (e.g. a captcha token resolver).
    */
-  constructor (
+  constructor(
     envName: RskSwapEnvironmentName,
     connection: BlockchainConnection,
     options?: RskSwapSDKOptions
@@ -85,7 +91,7 @@ export class RskSwapSDK {
    * Change the current network connection
    * @param { BlockchainConnection } connection the connection object
    */
-  changeConnection (connection: BlockchainConnection): void {
+  changeConnection(connection: BlockchainConnection): void {
     this.connection = connection
   }
 
@@ -95,10 +101,22 @@ export class RskSwapSDK {
    * @param { SwapEstimationArgs } estimationArgs The estimation arguments.
    * @returns { SwapEstimation[] } The estimation of each provider. Including fees and blocks to deliver.
    */
-  async estimateSwap (
+  async estimateSwap(
     estimationArgs: SwapEstimationArgs
   ): Promise<SwapEstimation[]> {
     return estimateSwap(this.environment.api, this.httpClient, estimationArgs)
+  }
+
+  /**
+   * @param { SwapEstimationArgs } estimationArgs The estimation arguments.
+   * @param { CoinPrice[] } prices Optional known prices; only missing ones are fetched.
+   * @returns { SwapEstimationWithUsdFees[] } The estimations with their `usdFees`.
+   */
+  async estimateSwapWithUsdFees(
+    estimationArgs: SwapEstimationArgs,
+    prices?: CoinPrice[]
+  ): Promise<SwapEstimationWithUsdFees[]> {
+    return estimateSwapWithUsdFees(this.environment.api, this.httpClient, estimationArgs, prices)
   }
 
   /**
@@ -107,7 +125,7 @@ export class RskSwapSDK {
    * @param { CreateSwapArgs } args The swap creation arguments.
    * @returns { SwapWithAction } The swap with the action to execute its payment
    */
-  async createNewSwap (args: CreateSwapArgs): Promise<SwapWithAction> {
+  async createNewSwap(args: CreateSwapArgs): Promise<SwapWithAction> {
     return createSwap(this.environment.api, this.httpClient, this.providerClientResolver, args)
   }
 
@@ -117,8 +135,17 @@ export class RskSwapSDK {
    * @param { SwapId } id The swap id. Includes the provider id and the id of the swap in the provider's system.
    * @returns { Swap } The swap information
    */
-  async getSwapStatus (id: SwapId): Promise<Swap> {
+  async getSwapStatus(id: SwapId): Promise<Swap> {
     return getSwap(this.environment.api, this.httpClient, id)
+  }
+
+  /**
+   * @param { SwapId } id The swap id.
+   * @param { CoinPrice[] } prices Optional known prices; only missing ones are fetched.
+   * @returns { SwapWithUsdFees } The swap with its `usdFees`.
+   */
+  async getSwapStatusWithUsdFees(id: SwapId, prices?: CoinPrice[]): Promise<SwapWithUsdFees> {
+    return getSwapWithUsdFees(this.environment.api, this.httpClient, id, prices)
   }
 
   /**
@@ -126,7 +153,7 @@ export class RskSwapSDK {
    *
    * @returns { SwapProvider[] } The list of the enabled providers to get swaps from.
    */
-  async getProviders (): Promise<SwapProvider[]> {
+  async getProviders(): Promise<SwapProvider[]> {
     return getProviders(this.environment.api, this.httpClient)
   }
 
@@ -135,7 +162,7 @@ export class RskSwapSDK {
    *
    * @returns { Token[] } List of the supported token to perform swaps.
    */
-  async listTokens (): Promise<Token[]> {
+  async listTokens(): Promise<Token[]> {
     return listTokens(this.environment.api, this.httpClient)
   }
 
@@ -145,7 +172,7 @@ export class RskSwapSDK {
    * @param { string } id The provider id.
    * @returns { SwapProvider } The provider information.
    */
-  async getProvider (id: string): Promise<SwapProvider> {
+  async getProvider(id: string): Promise<SwapProvider> {
     return getProvider(this.environment.api, this.httpClient, id)
   }
 
@@ -159,7 +186,7 @@ export class RskSwapSDK {
    * @param { SwapAction } action The action to execute the payment, as returned by the API.
    * @returns { string } The result of the action (BIP21 or transaction hash).
    */
-  async executeSwap (action: SwapAction): Promise<string> {
+  async executeSwap(action: SwapAction): Promise<string> {
     return executeSwap(this.connection, action)
   }
 
@@ -171,7 +198,7 @@ export class RskSwapSDK {
    *
    * @throws { RskSwapError } If the swap does not require a claim
    */
-  async claimSwap (swap: SwapWithAction): Promise<string> {
+  async claimSwap(swap: SwapWithAction): Promise<string> {
     const result = await claimSwap(this.providerClientResolver, swap, this.connection)
     return result.txHash
   }
@@ -182,7 +209,7 @@ export class RskSwapSDK {
    * @param { SwapLimitsArgs } args The swap limits arguments.
    * @returns { SwapLimits } The swap limits
    */
-  async getSwapLimits (args: SwapLimitsArgs): Promise<SwapLimits> {
+  async getSwapLimits(args: SwapLimitsArgs): Promise<SwapLimits> {
     return getSwapLimits(this.environment.api, this.httpClient, args)
   }
 
@@ -193,7 +220,7 @@ export class RskSwapSDK {
    * @param { GetPricesArgs } args The arguments containing the currencies.
    * @returns { CoinPrice[] } An array of coin names and their prices.
    */
-  async getPrices (args: GetPricesArgs): Promise<CoinPrice[]> {
+  async getPrices(args: GetPricesArgs): Promise<CoinPrice[]> {
     return getPrices(this.environment.api, this.httpClient, args)
   }
 
@@ -208,7 +235,7 @@ export class RskSwapSDK {
    * @param { GetQrCodeArgs } args The QR-code type and payload.
    * @returns { string } A Base64 data URL representing the generated QR image.
    */
-  async getQrCode (args: GetQrCodeArgs): Promise<string> {
+  async getQrCode(args: GetQrCodeArgs): Promise<string> {
     return getQrCode(args)
   }
 }

@@ -4,6 +4,7 @@ export type { SwapEstimationArgs } from './sdk/estimateSwap'
 export type { SwapId } from './sdk/getSwap'
 export type { SwapLimitsArgs } from './sdk/getLimits'
 export type { GetPricesArgs } from './sdk/getPrices'
+export type { UsdFee, UsdFeeSummary, SwapEstimationWithUsdFees, SwapWithUsdFees } from './sdk/usdFees'
 export type { CreateSwapArgs } from './sdk/createSwap'
 export type { TxData, SwapAction, SwapWithAction } from './providers/types'
 export {

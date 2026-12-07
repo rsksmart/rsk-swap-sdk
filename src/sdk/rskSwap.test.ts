@@ -9,6 +9,7 @@ import * as executeSwapMod from './executeSwap'
 import * as getLimitsMod from './getLimits'
 import * as listTokensMod from './listTokens'
 import * as claimSwapMod from './claimSwap'
+import * as usdFeesMod from './usdFees'
 
 import { RskSwapSDK } from './rskSwap'
 import { type CreateSwapRQ as CreateSwapArgs } from '../api'
@@ -27,6 +28,7 @@ jest.mock('./executeSwap')
 jest.mock('./getLimits')
 jest.mock('./listTokens')
 jest.mock('./claimSwap')
+jest.mock('./usdFees')
 
 jest.mock('../providers/boltz/boltz', () => {
   return {
@@ -95,6 +97,22 @@ describe('RskSwapSDK class should', () => {
     expect(estimateSwapMod.estimateSwap).toHaveBeenCalledTimes(1)
     expect(estimateSwapMod.estimateSwap).toHaveBeenCalledWith(apiUrl, httpClientMatcher, args)
   })
+  test('invoke estimateSwapWithUsdFees properly', async () => {
+    const mockResult: any = { value: 10 }
+    jest.spyOn(usdFeesMod, 'estimateSwapWithUsdFees').mockResolvedValueOnce(mockResult)
+    const args: estimateSwapMod.SwapEstimationArgs = {
+      fromToken: 'ETH',
+      toToken: 'BTC',
+      fromAmount: BigInt(1),
+      fromChainId: '1',
+      toChainId: 'BTC'
+    }
+    const prices = [{ name: 'BTC', price: 100_000 }]
+    const result = await sdk.estimateSwapWithUsdFees(args, prices)
+    expect(result).toEqual(mockResult)
+    expect(usdFeesMod.estimateSwapWithUsdFees).toHaveBeenCalledTimes(1)
+    expect(usdFeesMod.estimateSwapWithUsdFees).toHaveBeenCalledWith(apiUrl, httpClientMatcher, args, prices)
+  })
   test('invoke createNewSwap properly', async () => {
     const mockResult: any = { value: 2 }
     jest.spyOn(createSwapMod, 'createSwap').mockResolvedValueOnce(mockResult)
@@ -122,6 +140,16 @@ describe('RskSwapSDK class should', () => {
     expect(result).toEqual(mockResult)
     expect(getSwapMod.getSwap).toHaveBeenCalledTimes(1)
     expect(getSwapMod.getSwap).toHaveBeenCalledWith(apiUrl, httpClientMatcher, id)
+  })
+  test('invoke getSwapStatusWithUsdFees properly', async () => {
+    const mockResult: any = { value: 11 }
+    jest.spyOn(usdFeesMod, 'getSwapWithUsdFees').mockResolvedValueOnce(mockResult)
+    const id = { providerId: 'P1', id: '123' }
+    const prices = [{ name: 'BTC', price: 100_000 }]
+    const result = await sdk.getSwapStatusWithUsdFees(id, prices)
+    expect(result).toEqual(mockResult)
+    expect(usdFeesMod.getSwapWithUsdFees).toHaveBeenCalledTimes(1)
+    expect(usdFeesMod.getSwapWithUsdFees).toHaveBeenCalledWith(apiUrl, httpClientMatcher, id, prices)
   })
   test('invoke getProviders properly', async () => {
     const mockResult: any = { value: 4 }
