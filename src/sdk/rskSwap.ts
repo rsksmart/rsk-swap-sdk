@@ -1,5 +1,4 @@
 import {
-  assertTruthy,
   type BlockchainConnection,
   type CaptchaTokenResolver,
   getHttpClient,
@@ -18,9 +17,9 @@ import { createSwap, type CreateSwapArgs } from './createSwap'
 import { getSwap, type SwapId } from './getSwap'
 import {
   type RskSwapEnvironment,
-  type RskSwapEnvironmentName,
-  RskSwapEnvironments
+  type RskSwapEnvironmentName
 } from '../constants/environment'
+import { resolveEnvironment } from '../constants/resolveEnvironment'
 import { getProviders } from './getProviders'
 import { getProvider } from './getProvider'
 import { executeSwap } from './executeSwap'
@@ -58,12 +57,14 @@ export class RskSwapSDK {
   /**
    * Create a RskSwapSDK client instance.
    *
-   * @param { RskSwapEnvironmentName } envName Name of the network environment to use.
+   * @param { RskSwapEnvironmentName | RskSwapEnvironment } environment Name of the network environment to use, or an
+   *   `{ api, bitcoinNetwork }` object for a setup the names do not cover, such as a local API on testnet.
    * @param { BlockchainConnection } connection Connection to the blockchain where the payments will be executed.
    * @param { RskSwapSDKOptions } options Optional SDK configuration (e.g. a captcha token resolver).
+   * @throws {RskSwapError} INVALID_ENVIRONMENT if the name is unknown, or the object has an invalid `api` or `bitcoinNetwork`
    */
   constructor (
-    envName: RskSwapEnvironmentName,
+    environment: RskSwapEnvironmentName | RskSwapEnvironment,
     connection: BlockchainConnection,
     options?: RskSwapSDKOptions
   ) {
@@ -71,9 +72,7 @@ export class RskSwapSDK {
     this.httpClient = getHttpClient(
       options?.captchaTokenResolver ?? (async () => Promise.resolve(''))
     )
-    const environment = RskSwapEnvironments[envName]
-    assertTruthy(environment, `Environment ${envName} not found`)
-    this.environment = environment
+    this.environment = resolveEnvironment(environment)
     this.bitcoinNetwork = getBitcoinNetwork(this.environment)
     this.providerClientResolver = new ProviderClientResolver()
       .register('CHANGELLY', new ChangellyClient(this.bitcoinNetwork))

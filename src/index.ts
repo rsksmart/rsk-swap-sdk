@@ -22,7 +22,13 @@ export {
 export type {
   RskSwapEnvironmentName,
   RskSwapEnvironment,
-  RskSwapEnvironments
+  BitcoinNetworkName
+} from './constants/environment'
+export {
+  RskSwapEnvironments,
+  RSK_SWAP_ENVIRONMENT_NAMES,
+  BITCOIN_NETWORKS,
+  isRskSwapEnvironmentName
 } from './constants/environment'
 export type {
   GetQrCodeArgs,

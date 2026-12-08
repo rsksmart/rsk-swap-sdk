@@ -64,8 +64,9 @@ describe('RskSwapSDK class should', () => {
   })
   test.each([
     ['Mainnet', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
-    ['Development', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['StagingMainnet', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
     ['Local', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['StagingTestnet', networks.testnet, 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
     ['Testnet', networks.testnet, 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq']
   ] as Array<[RskSwapEnvironmentName, typeof networks.bitcoin, string, string]>)('use the %s Bitcoin network for BIP21', async (envName, network, validAddress, otherNetworkAddress) => {
     jest.clearAllMocks()
@@ -75,9 +76,17 @@ describe('RskSwapSDK class should', () => {
     await expect(sdk.getQrCode({ type: 'BIP-21', data: { address: validAddress } })).resolves.toMatch(/^data:image\/png;base64,/)
     await expect(sdk.getQrCode({ type: 'BIP-21', data: { address: otherNetworkAddress } })).rejects.toThrow(`Invalid Bitcoin address: ${otherNetworkAddress}`)
   })
-  test('throw an error on unexpected environment name', async () => {
-    // @ts-expect-error "Unexpected" is not assignable to parameter of type RskSwapEnvironmentName
-    expect(() => new RskSwapSDK('Unexpected', connectionMock)).toThrow('Environment Unexpected not found')
+  test.each(['Unexpected', 'Development'])('throw an error on unexpected environment name %s', async (envName) => {
+    // @ts-expect-error the name is not assignable to parameter of type RskSwapEnvironmentName
+    expect(() => new RskSwapSDK(envName, connectionMock)).toThrow(
+      `Invalid environment: unknown environment '${envName}', accepted names: Local, StagingMainnet, StagingTestnet, Testnet, Mainnet`
+    )
+  })
+  test('use the Bitcoin network of a custom environment', async () => {
+    jest.clearAllMocks()
+    sdk = new RskSwapSDK({ api: apiUrl, bitcoinNetwork: 'regtest' }, connectionMock)
+    expect(ChangellyClient).toHaveBeenCalledWith(networks.regtest)
+    expect((sdk as any).providerClientResolver.get('SYMBIOSIS').bitcoinNetwork).toBe(networks.regtest)
   })
   test('invoke estimateSwap properly', async () => {
     const mockResult: any = { value: 1 }

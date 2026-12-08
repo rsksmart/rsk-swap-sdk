@@ -60,7 +60,8 @@ describe('chain utility functions', () => {
   describe('getBitcoinNetwork', () => {
     test.each([
       ['Mainnet', networks.bitcoin],
-      ['Development', networks.bitcoin],
+      ['StagingMainnet', networks.bitcoin],
+      ['StagingTestnet', networks.testnet],
       ['Local', networks.bitcoin],
       ['Testnet', networks.testnet]
     ] as const)('return the Bitcoin network for %s', (envName, expected) => {

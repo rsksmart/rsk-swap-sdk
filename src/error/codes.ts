@@ -25,5 +25,9 @@ export const RSK_SWAP_ERROR_CODES = deepFreeze({
   INSUFFICIENT_BALANCE: {
     code: 'RskSwap-SDK-007',
     description: 'Insufficient balance to cover the swap amount'
+  },
+  INVALID_ENVIRONMENT: {
+    code: 'RskSwap-SDK-008',
+    description: 'Invalid environment'
   }
 } as const)

@@ -56,9 +56,15 @@ Re-exported from the generated API bindings ([`src/api/bindings/data-contracts.t
 
 | Export | Kind | Description |
 |---|---|---|
-| [`RskSwapEnvironmentName`](../src/constants/environment.ts) | type | Available environment for the RskSwapSDK — `'Local' \| 'Development' \| 'Testnet' \| 'Mainnet'`. |
+| [`RskSwapEnvironmentName`](../src/constants/environment.ts) | type | Available environment for the RskSwapSDK — `'Local' \| 'StagingMainnet' \| 'StagingTestnet' \| 'Testnet' \| 'Mainnet'`. |
 | [`RskSwapEnvironment`](../src/constants/environment.ts) | interface | Configuration for a network environment the SDK can target: its API base URL and the Bitcoin network (`mainnet`, `testnet` or `regtest`) that BIP21 payment addresses are validated against. |
-| [`RskSwapEnvironments`](../src/constants/environment.ts) | type-only (declared as a `const`, but re-exported via `export type`) | The concrete `RskSwapEnvironmentName -> RskSwapEnvironment` map (see [`setup.md`](./setup.md) for the base URL table) — but since `index.ts` re-exports it with `export type { RskSwapEnvironments }`, it's usable only in type positions from the package entry point (e.g. `typeof RskSwapEnvironments`), not as a runtime value, despite being a `const` in `src/constants/environment.ts`. |
+| [`RskSwapEnvironments`](../src/constants/environment.ts) | const | The concrete `RskSwapEnvironmentName -> RskSwapEnvironment` map, frozen (see [`setup.md`](./setup.md) for the base URL table). |
+| [`RSK_SWAP_ENVIRONMENT_NAMES`](../src/constants/environment.ts) | const | The list of environment names, in the order of the map. |
+| [`isRskSwapEnvironmentName`](../src/constants/environment.ts) | function | Type guard that checks whether a value is one of the environment names. |
+| [`BitcoinNetworkName`](../src/constants/environment.ts) | type | Bitcoin network an environment validates BIP21 payment addresses against — `'mainnet' \| 'testnet' \| 'regtest'`. |
+| [`BITCOIN_NETWORKS`](../src/constants/environment.ts) | const | The list of accepted Bitcoin networks. |
+
+The `RskSwapSDK` constructor takes either an environment name or an `{ api, bitcoinNetwork }` object, for setups the names do not cover (for example a local API on testnet or regtest). No name selects regtest. The environment is fixed once the instance is built. The constructor throws an `RskSwapError` with code `RskSwap-SDK-008` when the name is unknown, when `bitcoinNetwork` is not one of the accepted networks, or when `api` is not a valid URL; `http` is accepted only for `localhost` and `127.0.0.1`.
 
 ## Extension point
 
