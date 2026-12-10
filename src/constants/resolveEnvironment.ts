@@ -12,11 +12,11 @@ import {
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1']
 
 // A value that may carry credentials (user:pass@host) or a token (in a query string or a fragment) is not
-// repeated in an error or in its details
+// repeated in an error or in its details. The full-width and small forms of '@' count as '@'.
 const shown = (value: string): string => {
   const end = value.search(/[?#]/)
   const base = end === -1 ? value : value.slice(0, end)
-  return base.includes('@') ? '[hidden]' : base
+  return /[@\uFF20\uFE6B]/.test(base) ? '[hidden]' : base
 }
 
 const withoutTrailingSlashes = (value: string): string => {
