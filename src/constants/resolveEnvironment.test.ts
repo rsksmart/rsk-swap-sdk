@@ -83,6 +83,19 @@ describe('resolveEnvironment', () => {
       expect(resolve).toThrow(`api '${api}' ${reason}`)
     })
 
+    test.each([
+      [['https://api.example.com/api']],
+      [new URL('https://api.example.com/api')],
+      [42],
+      [null],
+      [undefined]
+    ])('reject the non-string api %p with the documented error', (api) => {
+      // @ts-expect-error the api is not a string
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`api '${String(api)}' must be a string`)
+    })
+
     test.each([null, 42, undefined])('reject %p as the environment', (value) => {
       // @ts-expect-error the value is neither a name nor an environment object
       expect(() => resolveEnvironment(value)).toThrow('expected an environment name or an { api, bitcoinNetwork } object')
@@ -91,8 +104,11 @@ describe('resolveEnvironment', () => {
     test.each([
       ['http://localhost:8080/api/', 'http://localhost:8080/api'],
       ['https://api.example.com/api///', 'https://api.example.com/api'],
-      ['http://localhost:8080/', 'http://localhost:8080']
-    ])('strip the trailing slashes of %s', (api, expected) => {
+      ['http://localhost:8080/', 'http://localhost:8080'],
+      ['https://api.example.com/api/ ', 'https://api.example.com/api'],
+      ['https://api.example.com ', 'https://api.example.com'],
+      ['HTTPS://API.EXAMPLE.COM/api/', 'https://api.example.com/api']
+    ])('store the api %p as %s', (api, expected) => {
       expect(resolveEnvironment({ api, bitcoinNetwork: 'mainnet' }).api).toBe(expected)
     })
 

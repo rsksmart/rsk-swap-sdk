@@ -39,6 +39,9 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
       { field: 'bitcoinNetwork', value: bitcoinNetwork, accepted: BITCOIN_NETWORKS }
     )
   }
+  if (typeof api !== 'string') {
+    throw RskSwapError.invalidEnvironment(`api '${String(api)}' must be a string`, { field: 'api', value: api })
+  }
   let url: URL
   try {
     url = new URL(api)
@@ -57,6 +60,6 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
       { field: 'api', value: api }
     )
   }
-  // Every request appends its route to the api, so a trailing slash would double the one in the route
-  return deepFreeze({ api: api.replace(/\/+$/, ''), bitcoinNetwork })
+  // Every request appends its route to the api, so it is stored in parsed form, without trailing slashes
+  return deepFreeze({ api: url.href.replace(/\/+$/, ''), bitcoinNetwork })
 }
