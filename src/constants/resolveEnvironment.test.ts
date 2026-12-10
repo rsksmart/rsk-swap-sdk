@@ -83,6 +83,36 @@ describe('resolveEnvironment', () => {
       expect(resolve).toThrow(`api '${api}' ${reason}`)
     })
 
+    test.each([
+      [['https://api.example.com/api']],
+      [new URL('https://api.example.com/api')],
+      [42],
+      [null],
+      [undefined]
+    ])('reject the non-string api %p with the documented error', (api) => {
+      // @ts-expect-error the api is not a string
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`api '${String(api)}' must be a string`)
+    })
+
+    test.each([
+      ['https://user:secret@api.example.com/api', 'https://api.example.com/api'],
+      ['https://secret@api.example.com/api', 'https://api.example.com/api'],
+      ['https://:secret@api.example.com:8443/api', 'https://api.example.com:8443/api'],
+      ['http://user:secret@api.example.com/api', 'http://api.example.com/api']
+    ])('reject the api %p for its credentials, without repeating them', (api, shown) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`api '${shown}' must not include credentials`)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
     test.each([null, 42, undefined])('reject %p as the environment', (value) => {
       // @ts-expect-error the value is neither a name nor an environment object
       expect(() => resolveEnvironment(value)).toThrow('expected an environment name or an { api, bitcoinNetwork } object')
@@ -91,8 +121,11 @@ describe('resolveEnvironment', () => {
     test.each([
       ['http://localhost:8080/api/', 'http://localhost:8080/api'],
       ['https://api.example.com/api///', 'https://api.example.com/api'],
-      ['http://localhost:8080/', 'http://localhost:8080']
-    ])('strip the trailing slashes of %s', (api, expected) => {
+      ['http://localhost:8080/', 'http://localhost:8080'],
+      ['https://api.example.com/api/ ', 'https://api.example.com/api'],
+      ['https://api.example.com ', 'https://api.example.com'],
+      ['HTTPS://API.EXAMPLE.COM/api/', 'https://api.example.com/api']
+    ])('store the api %p as %s', (api, expected) => {
       expect(resolveEnvironment({ api, bitcoinNetwork: 'mainnet' }).api).toBe(expected)
     })
 
@@ -107,6 +140,11 @@ describe('resolveEnvironment', () => {
   })
 
   describe('environment names', () => {
+    test('freeze the exported lists, so they cannot be changed at runtime', () => {
+      expect(Object.isFrozen(RSK_SWAP_ENVIRONMENT_NAMES)).toBe(true)
+      expect(Object.isFrozen(BITCOIN_NETWORKS)).toBe(true)
+    })
+
     test('list exactly the environments of the map', () => {
       expect([...RSK_SWAP_ENVIRONMENT_NAMES]).toEqual(['Local', 'StagingMainnet', 'StagingTestnet', 'Testnet', 'Mainnet'])
       expect([...RSK_SWAP_ENVIRONMENT_NAMES]).toEqual(Object.keys(RskSwapEnvironments))

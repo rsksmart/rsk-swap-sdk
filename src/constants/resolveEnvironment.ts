@@ -39,11 +39,19 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
       { field: 'bitcoinNetwork', value: bitcoinNetwork, accepted: BITCOIN_NETWORKS }
     )
   }
+  if (typeof api !== 'string') {
+    throw RskSwapError.invalidEnvironment(`api '${String(api)}' must be a string`, { field: 'api', value: api })
+  }
   let url: URL
   try {
     url = new URL(api)
   } catch {
     throw RskSwapError.invalidEnvironment(`api '${String(api)}' is not a valid URL`, { field: 'api', value: api })
+  }
+  if (url.username || url.password) {
+    // The message names the api without its credentials, so they never reach a log
+    const safeApi = `${url.protocol}//${url.host}${url.pathname}`
+    throw RskSwapError.invalidEnvironment(`api '${safeApi}' must not include credentials`, { field: 'api', value: safeApi })
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw RskSwapError.invalidEnvironment(`api '${api}' must use http or https`, { field: 'api', value: api })
@@ -57,6 +65,6 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
       { field: 'api', value: api }
     )
   }
-  // Every request appends its route to the api, so a trailing slash would double the one in the route
-  return deepFreeze({ api: api.replace(/\/+$/, ''), bitcoinNetwork })
+  // Every request appends its route to the api, so it is stored in parsed form, without trailing slashes
+  return deepFreeze({ api: url.href.replace(/\/+$/, ''), bitcoinNetwork })
 }
