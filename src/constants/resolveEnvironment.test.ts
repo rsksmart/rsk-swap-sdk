@@ -121,7 +121,9 @@ describe('resolveEnvironment', () => {
 
     test.each([
       ['https://user:secret@exa mple.com/api'],
-      ['https://user:secret@[bad/api']
+      ['https://user:secret@[bad/api'],
+      ['https://user:secret\uFF20h.com'],
+      ['https://user:secret\uFE6Bh.com']
     ])('not repeat the unparseable api %p in the error', (api) => {
       const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
       expect(resolve).toThrow("api '[hidden]' is not a valid URL")
