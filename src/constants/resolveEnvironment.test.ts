@@ -37,6 +37,18 @@ describe('resolveEnvironment', () => {
       }
     })
 
+    test('not repeat an environment name that carries credentials', () => {
+      // @ts-expect-error the name is not assignable to RskSwapEnvironmentName
+      const resolve = (): RskSwapEnvironment => resolveEnvironment('https://user:secret@api.example.com/api')
+      expect(resolve).toThrow("unknown environment '[hidden]'")
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
     test.each(['Development', 'Unexpected', 'local', ''])('throw an RskSwapError that names %p and the accepted names', (name) => {
       // @ts-expect-error the name is not assignable to RskSwapEnvironmentName
       const resolve = (): RskSwapEnvironment => resolveEnvironment(name)
@@ -72,11 +84,7 @@ describe('resolveEnvironment', () => {
       ['', 'is not a valid URL'],
       ['ftp://api.example.com/api', 'must use http or https'],
       ['http://api.example.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1'],
-      ['http://localhost.evil.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1'],
-      ['http://localhost:8080/api?key=value', 'must not have a query string or a fragment'],
-      ['http://localhost:8080/api#section', 'must not have a query string or a fragment'],
-      ['http://localhost:8080/api?', 'must not have a query string or a fragment'],
-      ['http://localhost:8080/api#', 'must not have a query string or a fragment']
+      ['http://localhost.evil.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1']
     ])('reject the api %p', (api, reason) => {
       const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
       expect(resolve).toThrow(RskSwapError)
@@ -93,7 +101,88 @@ describe('resolveEnvironment', () => {
       // @ts-expect-error the api is not a string
       const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
       expect(resolve).toThrow(RskSwapError)
-      expect(resolve).toThrow(`api '${String(api)}' must be a string`)
+      expect(resolve).toThrow(`api must be a string, received ${typeof api}`)
+    })
+
+    test.each([
+      [new URL('https://user:secret@api.example.com/api')],
+      [['https://user:secret@api.example.com/api']]
+    ])('not repeat the non-string api %p in the error', (api) => {
+      // @ts-expect-error the api is not a string
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow('api must be a string, received object')
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
+    test.each([
+      ['https://user:secret@exa mple.com/api'],
+      ['https://user:secret@[bad/api']
+    ])('not repeat the unparseable api %p in the error', (api) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow("api '[hidden]' is not a valid URL")
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
+    test.each([
+      ['https://user:secret@a.com', '[hidden]'],
+      [{ toString () { return 'secret' } }, '<object>'],
+      [Object.create(null), '<object>'],
+      [42, '<number>']
+    ])('not repeat the unknown bitcoinNetwork %p in the error', (bitcoinNetwork, shownAs) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api: 'http://localhost:8080/api', bitcoinNetwork })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`unknown bitcoinNetwork '${shownAs}', accepted values: ${BITCOIN_NETWORKS.join(', ')}`)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
+    test.each([
+      ['ftp://h.com/api?token=secret', "api 'ftp://h.com/api' must use http or https"],
+      ['https://h.com:99999/api#secret', "api 'https://h.com:99999/api' is not a valid URL"],
+      ['https://h.com:99999/?token=secret', "api 'https://h.com:99999/' is not a valid URL"]
+    ])('not repeat the query string or fragment of the rejected api %p', (api, message) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(message)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
+    test.each([
+      ['http://localhost:8080/api?key=value', 'http://localhost:8080/api'],
+      ['http://localhost:8080/api#section', 'http://localhost:8080/api'],
+      ['http://localhost:8080/api?', 'http://localhost:8080/api'],
+      ['http://localhost:8080/api#', 'http://localhost:8080/api'],
+      ['https://a.com/api?token=secret', 'https://a.com/api'],
+      ['https://a.com/api#secret', 'https://a.com/api']
+    ])('reject the api %p for its query string or fragment, without repeating them', (api, shownAs) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`api '${shownAs}' must not have a query string or a fragment`)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
     })
 
     test.each([
@@ -105,6 +194,17 @@ describe('resolveEnvironment', () => {
       const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
       expect(resolve).toThrow(RskSwapError)
       expect(resolve).toThrow(`api '${shown}' must not include credentials`)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
+    test('not repeat a scheme-less api that carries credentials', () => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api: 'user:secret@api.example.com/api', bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow("api '[hidden]' must use http or https")
       try {
         resolve()
       } catch (e) {
@@ -127,6 +227,14 @@ describe('resolveEnvironment', () => {
       ['HTTPS://API.EXAMPLE.COM/api/', 'https://api.example.com/api']
     ])('store the api %p as %s', (api, expected) => {
       expect(resolveEnvironment({ api, bitcoinNetwork: 'mainnet' }).api).toBe(expected)
+    })
+
+    test('store an api with a long run of slashes without slowing down', () => {
+      const api = `https://api.example.com/${'/'.repeat(100000)}x`
+      const start = Date.now()
+      const resolved = resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(Date.now() - start).toBeLessThan(1000)
+      expect(resolved.api).toBe(api)
     })
 
     test('return a frozen copy that later changes to the given object do not affect', () => {
