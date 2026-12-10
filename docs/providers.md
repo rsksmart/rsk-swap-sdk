@@ -29,6 +29,9 @@ interface SwapProviderClient {
 ## Adding a new provider
 
 1. Implement [`SwapProviderClient`](../src/providers/types.ts) in a new `src/providers/<name>/` directory.
-2. Register an instance with the SDK's [`ProviderClientResolver`](../src/providers/resolver.ts), keyed by the provider's `providerId` string, the same way `RskSwapSDK`'s constructor registers the four bundled clients today (see [`src/sdk/rskSwap.ts`](../src/sdk/rskSwap.ts)).
+2. Export a [`ProviderDefinition`](../src/providers/types.ts) next to the client, with the provider's `id`, the Bitcoin networks it supports in `bitcoinNetworks`, and a `create` function that builds the client from the SDK's Bitcoin network.
+3. Add the definition to [`PROVIDER_DEFINITIONS`](../src/providers/definitions.ts).
 
-There is currently no public API for an SDK consumer to register their own provider at runtime — adding one means adding a client class and wiring it into `RskSwapSDK`'s constructor.
+The SDK registers a provider's client only when its Bitcoin network is one of the networks the definition declares. On any other network, asking for that provider fails with an `RskSwapError` (code `RskSwap-SDK-009`) that names the provider and the network. All the bundled providers support mainnet only today.
+
+There is currently no public API for an SDK consumer to register their own provider at runtime — adding one means adding a client class and its definition to the SDK.

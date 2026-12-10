@@ -1,6 +1,6 @@
 import { ethers, assertTruthy } from '@rsksmart/bridges-core-sdk'
 import { type Swap, type CreateSwapResult } from '../../api'
-import { type SwapAction, type ProviderContext, type SwapProviderClient } from '../../providers/types'
+import { type SwapAction, type ProviderContext, type ProviderDefinition, type SwapProviderClient } from '../../providers/types'
 import { RskSwapError } from '../../error/error'
 import { validateEvmSwapTransaction } from '../evmTransaction'
 import { type CreateSwapArgs } from '../../sdk/createSwap'
@@ -106,4 +106,10 @@ export class SymbiosisClient implements SwapProviderClient {
         throw new Error(`Action type ${actionType} not supported for Symbiosis`)
     }
   }
+}
+
+export const symbiosisProvider: ProviderDefinition = {
+  id: 'SYMBIOSIS',
+  bitcoinNetworks: ['mainnet'],
+  create: (bitcoinNetwork) => new SymbiosisClient(bitcoinNetwork)
 }
