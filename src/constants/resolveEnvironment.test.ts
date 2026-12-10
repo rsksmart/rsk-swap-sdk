@@ -96,6 +96,23 @@ describe('resolveEnvironment', () => {
       expect(resolve).toThrow(`api '${String(api)}' must be a string`)
     })
 
+    test.each([
+      ['https://user:secret@api.example.com/api', 'https://api.example.com/api'],
+      ['https://secret@api.example.com/api', 'https://api.example.com/api'],
+      ['https://:secret@api.example.com:8443/api', 'https://api.example.com:8443/api'],
+      ['http://user:secret@api.example.com/api', 'http://api.example.com/api']
+    ])('reject the api %p for its credentials, without repeating them', (api, shown) => {
+      const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
+      expect(resolve).toThrow(RskSwapError)
+      expect(resolve).toThrow(`api '${shown}' must not include credentials`)
+      try {
+        resolve()
+      } catch (e) {
+        expect((e as RskSwapError).message).not.toContain('secret')
+        expect(JSON.stringify((e as RskSwapError).details)).not.toContain('secret')
+      }
+    })
+
     test.each([null, 42, undefined])('reject %p as the environment', (value) => {
       // @ts-expect-error the value is neither a name nor an environment object
       expect(() => resolveEnvironment(value)).toThrow('expected an environment name or an { api, bitcoinNetwork } object')
@@ -123,6 +140,11 @@ describe('resolveEnvironment', () => {
   })
 
   describe('environment names', () => {
+    test('freeze the exported lists, so they cannot be changed at runtime', () => {
+      expect(Object.isFrozen(RSK_SWAP_ENVIRONMENT_NAMES)).toBe(true)
+      expect(Object.isFrozen(BITCOIN_NETWORKS)).toBe(true)
+    })
+
     test('list exactly the environments of the map', () => {
       expect([...RSK_SWAP_ENVIRONMENT_NAMES]).toEqual(['Local', 'StagingMainnet', 'StagingTestnet', 'Testnet', 'Mainnet'])
       expect([...RSK_SWAP_ENVIRONMENT_NAMES]).toEqual(Object.keys(RskSwapEnvironments))

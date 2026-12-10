@@ -64,7 +64,7 @@ Re-exported from the generated API bindings ([`src/api/bindings/data-contracts.t
 | [`BitcoinNetworkName`](../src/constants/environment.ts) | type | Bitcoin network an environment validates BIP21 payment addresses against — `'mainnet' \| 'testnet' \| 'regtest'`. |
 | [`BITCOIN_NETWORKS`](../src/constants/environment.ts) | const | The list of accepted Bitcoin networks. |
 
-The `RskSwapSDK` constructor takes either an environment name or an `{ api, bitcoinNetwork }` object, for setups the names do not cover (for example a local API on testnet or regtest). No name selects regtest. The environment is fixed once the instance is built. The constructor throws an `RskSwapError` with code `RskSwap-SDK-008` when the name is unknown, when `bitcoinNetwork` is not one of the accepted networks, or when `api` is not a string, is not a valid URL, or has a query string or a fragment; `http` is accepted only for `localhost` and `127.0.0.1`. The `api` is stored in its parsed form, without trailing slashes, because the SDK appends each route to it.
+The `RskSwapSDK` constructor takes either an environment name or an `{ api, bitcoinNetwork }` object, for setups the names do not cover (for example a local API on testnet or regtest). No name selects regtest. The environment is fixed once the instance is built. The constructor throws an `RskSwapError` with code `RskSwap-SDK-008` when the name is unknown, when `bitcoinNetwork` is not one of the accepted networks, or when `api` is not a string, is not a valid URL, or has credentials, a query string or a fragment; `http` is accepted only for `localhost` and `127.0.0.1`. The `api` is stored in its parsed form, without trailing slashes, because the SDK appends each route to it.
 
 ## Extension point
 

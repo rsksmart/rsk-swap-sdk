@@ -1,6 +1,6 @@
 import { deepFreeze } from '@rsksmart/bridges-core-sdk'
 
-export const BITCOIN_NETWORKS = ['mainnet', 'testnet', 'regtest'] as const
+export const BITCOIN_NETWORKS = deepFreeze(['mainnet', 'testnet', 'regtest'] as const)
 
 /** Bitcoin network that BIP21 payment addresses are validated against. */
 export type BitcoinNetworkName = (typeof BITCOIN_NETWORKS)[number]

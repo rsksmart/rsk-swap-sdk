@@ -48,6 +48,11 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
   } catch {
     throw RskSwapError.invalidEnvironment(`api '${String(api)}' is not a valid URL`, { field: 'api', value: api })
   }
+  if (url.username || url.password) {
+    // The message names the api without its credentials, so they never reach a log
+    const safeApi = `${url.protocol}//${url.host}${url.pathname}`
+    throw RskSwapError.invalidEnvironment(`api '${safeApi}' must not include credentials`, { field: 'api', value: safeApi })
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw RskSwapError.invalidEnvironment(`api '${api}' must use http or https`, { field: 'api', value: api })
   }
