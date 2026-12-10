@@ -48,11 +48,15 @@ function resolveCustomEnvironment ({ api, bitcoinNetwork }: RskSwapEnvironment):
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw RskSwapError.invalidEnvironment(`api '${api}' must use http or https`, { field: 'api', value: api })
   }
+  if (api.includes('?') || api.includes('#')) {
+    throw RskSwapError.invalidEnvironment(`api '${api}' must not have a query string or a fragment`, { field: 'api', value: api })
+  }
   if (url.protocol === 'http:' && !LOOPBACK_HOSTS.includes(url.hostname)) {
     throw RskSwapError.invalidEnvironment(
       `api '${api}' uses http, which is only allowed for localhost and 127.0.0.1`,
       { field: 'api', value: api }
     )
   }
-  return deepFreeze({ api, bitcoinNetwork })
+  // Every request appends its route to the api, so a trailing slash would double the one in the route
+  return deepFreeze({ api: api.replace(/\/+$/, ''), bitcoinNetwork })
 }

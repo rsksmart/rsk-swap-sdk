@@ -72,7 +72,11 @@ describe('resolveEnvironment', () => {
       ['', 'is not a valid URL'],
       ['ftp://api.example.com/api', 'must use http or https'],
       ['http://api.example.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1'],
-      ['http://localhost.evil.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1']
+      ['http://localhost.evil.com/api', 'uses http, which is only allowed for localhost and 127.0.0.1'],
+      ['http://localhost:8080/api?key=value', 'must not have a query string or a fragment'],
+      ['http://localhost:8080/api#section', 'must not have a query string or a fragment'],
+      ['http://localhost:8080/api?', 'must not have a query string or a fragment'],
+      ['http://localhost:8080/api#', 'must not have a query string or a fragment']
     ])('reject the api %p', (api, reason) => {
       const resolve = (): RskSwapEnvironment => resolveEnvironment({ api, bitcoinNetwork: 'mainnet' })
       expect(resolve).toThrow(RskSwapError)
@@ -82,6 +86,14 @@ describe('resolveEnvironment', () => {
     test.each([null, 42, undefined])('reject %p as the environment', (value) => {
       // @ts-expect-error the value is neither a name nor an environment object
       expect(() => resolveEnvironment(value)).toThrow('expected an environment name or an { api, bitcoinNetwork } object')
+    })
+
+    test.each([
+      ['http://localhost:8080/api/', 'http://localhost:8080/api'],
+      ['https://api.example.com/api///', 'https://api.example.com/api'],
+      ['http://localhost:8080/', 'http://localhost:8080']
+    ])('strip the trailing slashes of %s', (api, expected) => {
+      expect(resolveEnvironment({ api, bitcoinNetwork: 'mainnet' }).api).toBe(expected)
     })
 
     test('return a frozen copy that later changes to the given object do not affect', () => {
