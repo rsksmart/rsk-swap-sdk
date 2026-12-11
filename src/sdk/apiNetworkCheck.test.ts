@@ -158,4 +158,16 @@ describe('ApiNetworkCheck should', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1)
     expect(String(logger.warn.mock.calls[0]?.[0])).not.toContain('leak-me')
   })
+
+  test.each([
+    ['plain text', 'leak-me is not json'],
+    ['html', '<html>leak-me gateway error</html>'],
+    ['broken json', '{"leak-me": ']
+  ])('not repeat in a warning any part of a malformed body (%s)', async (_label, body) => {
+    fetchMock.mockImplementation(async () => new Response(body, { status: 200 }))
+    await build('mainnet').verify()
+    expect(logger.warn).toHaveBeenCalledTimes(1)
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('the answer is not valid JSON'))
+    expect(String(logger.warn.mock.calls[0]?.[0])).not.toMatch(/leak|html|\{/)
+  })
 })

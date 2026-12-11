@@ -83,7 +83,14 @@ export class ApiNetworkCheck {
       const response = await fetch(`${this.api}${Routes.getConfig}`, { signal: controller.signal })
       if (response.status === 404 || response.status === 405) return { kind: 'not-reported' }
       if (!response.ok) return { kind: 'failed', reason: `the API answered ${response.status}` }
-      const body: unknown = await response.json()
+      // Parsed apart from reading, so a SyntaxError (whose message quotes the start of the body) never reaches a warning
+      const text = await response.text()
+      let body: unknown
+      try {
+        body = JSON.parse(text)
+      } catch {
+        return { kind: 'failed', reason: 'the answer is not valid JSON' }
+      }
       const network = typeof body === 'object' && body !== null ? (body as { bitcoinNetwork?: unknown }).bitcoinNetwork : undefined
       return isBitcoinNetworkName(network)
         ? { kind: 'reported', network }
