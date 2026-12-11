@@ -16,7 +16,9 @@ import { type SwapAction } from '../providers/types'
 import { ProviderClientResolver } from '../providers/resolver'
 import { ChangellyClient } from '../providers/changelly/changelly'
 import { networks } from 'bitcoinjs-lib'
-import { type RskSwapEnvironmentName } from '../constants/environment'
+import { RskSwapEnvironments, type RskSwapEnvironment, type RskSwapEnvironmentName } from '../constants/environment'
+import { RskSwapError } from '../error/error'
+import { RSK_SWAP_ERROR_CODES } from '../error/codes'
 
 jest.mock('./getProviders')
 jest.mock('./getProvider')
@@ -28,14 +30,20 @@ jest.mock('./getLimits')
 jest.mock('./listTokens')
 
 jest.mock('../providers/changelly/changelly', () => {
+  const ChangellyClient = jest.fn().mockImplementation(() => {
+    return {
+      createContext: jest.fn(),
+      validateAddress: jest.fn(),
+      generateAction: jest.fn()
+    }
+  })
   return {
-    ChangellyClient: jest.fn().mockImplementation(() => {
-      return {
-        createContext: jest.fn(),
-        validateAddress: jest.fn(),
-        generateAction: jest.fn()
-      }
-    })
+    ChangellyClient,
+    changellyProvider: {
+      id: 'CHANGELLY',
+      bitcoinNetworks: ['mainnet'],
+      create: (bitcoinNetwork: unknown) => new (ChangellyClient as any)(bitcoinNetwork)
+    }
   }
 })
 
@@ -72,17 +80,15 @@ describe('RskSwapSDK class should', () => {
     expect(ChangellyClient).toHaveBeenCalledTimes(1)
   })
   test.each([
-    ['Mainnet', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
-    ['StagingMainnet', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
-    ['Local', networks.bitcoin, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
-    ['StagingTestnet', networks.testnet, 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
-    ['Testnet', networks.testnet, 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq']
-  ] as Array<[RskSwapEnvironmentName, typeof networks.bitcoin, string, string]>)('use the %s Bitcoin network for BIP21', async (envName, network, validAddress, otherNetworkAddress) => {
+    ['Mainnet', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['StagingMainnet', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['Local', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['StagingTestnet', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    ['Testnet', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq']
+  ] as Array<[RskSwapEnvironmentName, string, string]>)('use the %s Bitcoin network for BIP21', async (envName, validAddress, otherNetworkAddress) => {
     jest.clearAllMocks()
-    serveNetwork(network === networks.bitcoin ? 'mainnet' : 'testnet')
+    serveNetwork(RskSwapEnvironments[envName].bitcoinNetwork)
     sdk = new RskSwapSDK(envName, connectionMock)
-    expect(ChangellyClient).toHaveBeenCalledWith(network)
-    expect((sdk as any).providerClientResolver.get('SYMBIOSIS').bitcoinNetwork).toBe(network)
     await expect(sdk.getQrCode({ type: 'BIP-21', data: { address: validAddress } })).resolves.toMatch(/^data:image\/png;base64,/)
     await expect(sdk.getQrCode({ type: 'BIP-21', data: { address: otherNetworkAddress } })).rejects.toThrow(`Invalid Bitcoin address: ${otherNetworkAddress}`)
   })
@@ -92,11 +98,31 @@ describe('RskSwapSDK class should', () => {
       `Invalid environment: unknown environment '${envName}', accepted names: Local, StagingMainnet, StagingTestnet, Testnet, Mainnet`
     )
   })
-  test('use the Bitcoin network of a custom environment', async () => {
+  test.each(['Mainnet', 'StagingMainnet', 'Local'] as RskSwapEnvironmentName[])('register every provider on %s', async (envName) => {
     jest.clearAllMocks()
-    sdk = new RskSwapSDK({ api: apiUrl, bitcoinNetwork: 'regtest' }, connectionMock)
-    expect(ChangellyClient).toHaveBeenCalledWith(networks.regtest)
-    expect((sdk as any).providerClientResolver.get('SYMBIOSIS').bitcoinNetwork).toBe(networks.regtest)
+    sdk = new RskSwapSDK(envName, connectionMock)
+    const resolver: ProviderClientResolver = (sdk as any).providerClientResolver
+    expect(ChangellyClient).toHaveBeenCalledWith(networks.bitcoin)
+    for (const providerId of ['CHANGELLY', 'SYMBIOSIS', 'LIFI']) {
+      expect(() => resolver.get(providerId)).not.toThrow()
+    }
+    expect((resolver.get('SYMBIOSIS') as any).bitcoinNetwork).toBe(networks.bitcoin)
+  })
+  test.each([
+    ['Testnet', 'testnet'],
+    ['StagingTestnet', 'testnet'],
+    [{ api: apiUrl, bitcoinNetwork: 'regtest' }, 'regtest']
+  ] as Array<[RskSwapEnvironmentName | RskSwapEnvironment, string]>)('register no provider on %j and name the provider and the network when one is requested', async (environment, networkName) => {
+    jest.clearAllMocks()
+    sdk = new RskSwapSDK(environment, connectionMock)
+    const resolver: ProviderClientResolver = (sdk as any).providerClientResolver
+    expect(ChangellyClient).not.toHaveBeenCalled()
+    for (const providerId of ['CHANGELLY', 'SYMBIOSIS', 'LIFI']) {
+      const get = (): unknown => resolver.get(providerId)
+      expect(get).toThrow(RskSwapError)
+      expect(get).toThrow(`${RSK_SWAP_ERROR_CODES.UNSUPPORTED_PROVIDER.description}: ${providerId} does not support Bitcoin ${networkName}`)
+    }
+    expect(() => resolver.get('FOO')).toThrow('Provider FOO not supported')
   })
   test('invoke estimateSwap properly', async () => {
     const mockResult: any = { value: 1 }

@@ -28,10 +28,8 @@ import { getPrices, type GetPricesArgs } from './getPrices'
 import { listTokens } from './listTokens'
 import { type SwapAction, type SwapWithAction } from '../providers/types'
 import { ProviderClientResolver } from '../providers/resolver'
-import { ChangellyClient } from '../providers/changelly/changelly'
-import { SymbiosisClient } from '../providers/symbiosis/symbiosis'
 import { getQrCode, type GetQrCodeArgs } from './getQrCode'
-import { LiFiClient } from '../providers/lifi/lifi'
+import { PROVIDER_DEFINITIONS } from '../providers/definitions'
 import { type Network } from 'bitcoinjs-lib'
 import { getBitcoinNetwork } from '../utils/chain'
 import { ApiNetworkCheck, type SdkLogger } from './apiNetworkCheck'
@@ -71,7 +69,7 @@ export class RskSwapSDK {
    * @param { RskSwapEnvironmentName | RskSwapEnvironment } environment Name of the network environment to use, or an
    *   `{ api, bitcoinNetwork }` object for a setup the names do not cover, such as a local API on testnet.
    * @param { BlockchainConnection } connection Connection to the blockchain where the payments will be executed.
-   * @param { RskSwapSDKOptions } options Optional SDK configuration (e.g. a captcha token resolver).
+   * @param { RskSwapSDKOptions } options Optional SDK configuration (captcha token resolver, logger, skipApiNetworkCheck).
    * @throws {RskSwapError} INVALID_ENVIRONMENT if the name is unknown, or the object has an invalid `api` or `bitcoinNetwork`
    */
   constructor (
@@ -85,16 +83,17 @@ export class RskSwapSDK {
     )
     this.environment = resolveEnvironment(environment)
     this.bitcoinNetwork = getBitcoinNetwork(this.environment)
-    this.apiNetworkCheck = new ApiNetworkCheck(
-      this.environment.api,
+    this.apiNetworkCheck = new ApiNetworkCheck({
+      api: this.environment.api,
+      sdkNetwork: this.environment.bitcoinNetwork,
+      logger: options?.logger ?? console,
+      skip: options?.skipApiNetworkCheck === true
+    })
+    this.providerClientResolver = ProviderClientResolver.forNetwork(
+      PROVIDER_DEFINITIONS,
       this.environment.bitcoinNetwork,
-      options?.logger ?? console,
-      options?.skipApiNetworkCheck === true
+      this.bitcoinNetwork
     )
-    this.providerClientResolver = new ProviderClientResolver()
-      .register('CHANGELLY', new ChangellyClient(this.bitcoinNetwork))
-      .register('SYMBIOSIS', new SymbiosisClient(this.bitcoinNetwork))
-      .register('LIFI', new LiFiClient())
   }
 
   /**
@@ -122,6 +121,9 @@ export class RskSwapSDK {
    *
    * @param { CreateSwapArgs } args The swap creation arguments.
    * @returns { SwapWithAction } The swap with the action to execute its payment
+   *
+   * @throws {RskSwapError} API_NETWORK_MISMATCH if the API serves another Bitcoin network than the SDK. The first call
+   *   on an instance reads `GET /config` once to know it; see {@link RskSwapSDK.verifyApiNetwork}.
    */
   async createNewSwap (args: CreateSwapArgs): Promise<SwapWithAction> {
     await this.apiNetworkCheck.verify()
@@ -211,6 +213,8 @@ export class RskSwapSDK {
    * @returns { string } A Base64 data URL representing the generated QR image.
    *
    * @throws { Error } For `BIP-21`, when the address is not a valid Bitcoin address for the SDK environment's network.
+   * @throws {RskSwapError} For `BIP-21` only, API_NETWORK_MISMATCH if the API serves another Bitcoin network than the
+   *   SDK. The first call on an instance reads `GET /config` once to know it; see {@link RskSwapSDK.verifyApiNetwork}.
    */
   async getQrCode (args: GetQrCodeArgs): Promise<string> {
     if (args.type === 'BIP-21') await this.apiNetworkCheck.verify()

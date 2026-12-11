@@ -80,6 +80,16 @@ export class RskSwapError extends BridgeError {
     })
   }
 
+  static unsupportedProvider (providerId: string, bitcoinNetwork: string): RskSwapError {
+    return new RskSwapError({
+      timestamp: Date.now(),
+      recoverable: false,
+      message: `${RSK_SWAP_ERROR_CODES.UNSUPPORTED_PROVIDER.description}: ${providerId} does not support Bitcoin ${bitcoinNetwork}`,
+      code: RSK_SWAP_ERROR_CODES.UNSUPPORTED_PROVIDER.code,
+      details: { provider: providerId, bitcoinNetwork }
+    })
+  }
+
   static apiNetworkMismatch (apiNetwork: string, sdkNetwork: string): RskSwapError {
     return new RskSwapError({
       timestamp: Date.now(),

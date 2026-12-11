@@ -1,6 +1,6 @@
 import { ethers, assertTruthy } from '@rsksmart/bridges-core-sdk'
 import { type Swap, type CreateSwapResult } from '../../api'
-import { type SwapAction, type ProviderContext, type SwapProviderClient } from '../../providers/types'
+import { type SwapAction, type ProviderContext, type ProviderDefinition, type SwapProviderClient } from '../../providers/types'
 import { type CreateSwapArgs } from '../../sdk/createSwap'
 import { type Network } from 'bitcoinjs-lib'
 import { buildBip21Uri } from '../../utils/bip21'
@@ -59,4 +59,10 @@ export class ChangellyClient implements SwapProviderClient {
         throw new Error(`Action type ${actionType} not supported for Changelly`)
     }
   }
+}
+
+export const changellyProvider: ProviderDefinition = {
+  id: 'CHANGELLY',
+  bitcoinNetworks: ['mainnet'],
+  create: (bitcoinNetwork) => new ChangellyClient(bitcoinNetwork)
 }

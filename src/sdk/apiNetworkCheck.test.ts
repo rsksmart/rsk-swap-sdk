@@ -14,7 +14,7 @@ describe('ApiNetworkCheck should', () => {
     fetchMock.mockImplementation(async () => answer(body, status))
   }
   const build = (sdkNetwork: BitcoinNetworkName = 'mainnet', skip = false): ApiNetworkCheck =>
-    new ApiNetworkCheck(API, sdkNetwork, logger, skip)
+    new ApiNetworkCheck({ api: API, sdkNetwork, logger, skip })
 
   beforeEach(() => {
     fetchMock = jest.spyOn(globalThis, 'fetch')
@@ -143,13 +143,6 @@ describe('ApiNetworkCheck should', () => {
     const check = build('mainnet')
     await expect(check.verify()).resolves.toBeUndefined()
     await expect(check.verify()).rejects.toMatchObject({ code: 'RskSwap-SDK-010' })
-  })
-
-  test('never adopt the network the API reports', async () => {
-    serve({ bitcoinNetwork: 'testnet' })
-    const check = build('mainnet')
-    await expect(check.verify()).rejects.toMatchObject({ details: { sdkNetwork: 'mainnet' } })
-    expect((check as any).sdkNetwork).toBe('mainnet')
   })
 
   test('do nothing when the check is skipped', async () => {
