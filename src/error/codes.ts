@@ -33,5 +33,9 @@ export const RSK_SWAP_ERROR_CODES = deepFreeze({
   UNSUPPORTED_PROVIDER: {
     code: 'RskSwap-SDK-009',
     description: "Provider not available on the SDK's Bitcoin network"
+  },
+  API_NETWORK_MISMATCH: {
+    code: 'RskSwap-SDK-010',
+    description: 'API and SDK use different Bitcoin networks'
   }
 } as const)

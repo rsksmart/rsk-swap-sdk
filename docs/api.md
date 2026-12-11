@@ -7,6 +7,8 @@ Table of everything exported from the package's public entry point ([`src/index.
 | Export | Kind | Description |
 |---|---|---|
 | [`RskSwapSDK`](../src/sdk/rskSwap.ts) | class | Class that represents the entrypoint to the RSK Swap SDK. One instance per `(environment, connection)` pair; see [`setup.md`](./setup.md) for the available environments. |
+| [`RskSwapSDKOptions`](../src/sdk/rskSwap.ts) | interface | Options to customize the `RskSwapSDK` instance: `captchaTokenResolver`, `logger` and `skipApiNetworkCheck`. |
+| [`SdkLogger`](../src/sdk/apiNetworkCheck.ts) | interface | Receives the warnings the SDK raises: an object with a `warn(message)` method. `console` satisfies it. |
 
 ## Method argument types
 
@@ -65,6 +67,27 @@ Re-exported from the generated API bindings ([`src/api/bindings/data-contracts.t
 | [`BITCOIN_NETWORKS`](../src/constants/environment.ts) | const | The list of accepted Bitcoin networks. |
 
 The `RskSwapSDK` constructor takes either an environment name or an `{ api, bitcoinNetwork }` object, for setups the names do not cover (for example a local API on testnet or regtest). No name selects regtest. The environment is fixed once the instance is built. The constructor throws an `RskSwapError` with code `RskSwap-SDK-008` when the name is unknown, when `bitcoinNetwork` is not one of the accepted networks, or when `api` is not a string, is not a valid URL, or has credentials, a query string or a fragment; `http` is accepted only for `localhost` and `127.0.0.1`. The `api` is stored in its parsed form, without trailing slashes, because the SDK appends each route to it. In the error, a value is shown without its query string and fragment, and as `[hidden]` if what remains contains `@` or one of its full-width forms; an `api` or a `bitcoinNetwork` that is not text is shown as its type. This keeps a password or a token from reaching a log. A password written without `@`, as in `https://host:secret/api`, and the path of the `api` are shown as given.
+
+## API network check
+
+Before the first `createNewSwap` or BIP-21 `getQrCode` on an instance, the SDK reads the Bitcoin network the API serves from `GET /api/config` and compares it with the network of its own environment. If they differ it throws an `RskSwapError` with code `RskSwap-SDK-010`, and the swap is not created. The error names both networks, for example `API and SDK use different Bitcoin networks: the API serves testnet and the SDK is set to mainnet`. The SDK never adopts the API's network: its own decides which addresses it accepts. An EIP-681 QR code does not depend on the Bitcoin network and does not trigger the check.
+
+`RskSwapSDK.verifyApiNetwork()` runs the same check on demand, so an integrator can call it at startup. The network is read once per instance. Besides a match, there are three outcomes:
+
+| The API answers | The SDK | Next call |
+|---|---|---|
+| `404` or `405`: it has no `/config` endpoint | Warns, continues without the check | Does not read again |
+| Another network | Throws `RskSwap-SDK-010` | Throws again without reading |
+| Anything else: a `5xx`, a network error, a timeout (10 seconds), an answer that is not JSON, or one without a `bitcoinNetwork` of `mainnet`, `testnet` or `regtest` | Warns, continues without the check | Reads again |
+
+The warnings go to the `logger` option, which defaults to `console`. A warning never repeats the body, the status text or the headers the API answered. `skipApiNetworkCheck: true` turns the check off.
+
+```javascript
+const sdk = new RskSwapSDK('Mainnet', connection, {
+  logger: { warn: (message) => Sentry.captureMessage(message, 'warning') }
+})
+await sdk.verifyApiNetwork()
+```
 
 ## Extension point
 

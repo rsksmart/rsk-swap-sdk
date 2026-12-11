@@ -37,5 +37,6 @@ export const Routes = {
   getTokens: '/tokens',
   getProvider: '/providers/',
   getPrices: '/price-feeder',
-  getToken: '/tokens/'
+  getToken: '/tokens/',
+  getConfig: '/config'
 } as const

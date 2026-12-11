@@ -89,4 +89,14 @@ export class RskSwapError extends BridgeError {
       details: { provider: providerId, bitcoinNetwork }
     })
   }
+
+  static apiNetworkMismatch (apiNetwork: string, sdkNetwork: string): RskSwapError {
+    return new RskSwapError({
+      timestamp: Date.now(),
+      recoverable: false,
+      message: `${RSK_SWAP_ERROR_CODES.API_NETWORK_MISMATCH.description}: the API serves ${apiNetwork} and the SDK is set to ${sdkNetwork}`,
+      code: RSK_SWAP_ERROR_CODES.API_NETWORK_MISMATCH.code,
+      details: { apiNetwork, sdkNetwork }
+    })
+  }
 }

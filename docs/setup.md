@@ -28,7 +28,7 @@ npm run build:clean # removes lib/ and node_modules, reinstalls, and builds
 |---|---|
 | `npm test` | Builds the SDK, then runs the Jest unit test suite (`--verbose`) |
 | `npm run test:coverage` | Same, with coverage collected from `./src/**` |
-| `npm run test:integration` | Runs the suite in [`integration-test/`](../integration-test), a separate npm package that installs this SDK from the local `lib` build and exercises it against a running RSK Swap API |
+| `npm run test:integration` | Runs the suite in [`integration-test/`](../integration-test), a separate npm package that installs this SDK from the local `lib` build and exercises it against a running RSK Swap API that serves the same Bitcoin network as the environment the tests use (`Local`, which is mainnet); otherwise `createNewSwap` stops with `RskSwap-SDK-010` |
 
 ## External dependencies
 
