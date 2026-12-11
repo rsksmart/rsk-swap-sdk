@@ -29,5 +29,9 @@ export const RSK_SWAP_ERROR_CODES = deepFreeze({
   INVALID_ENVIRONMENT: {
     code: 'RskSwap-SDK-008',
     description: 'Invalid environment'
+  },
+  API_NETWORK_MISMATCH: {
+    code: 'RskSwap-SDK-010',
+    description: 'API and SDK use different Bitcoin networks'
   }
 } as const)

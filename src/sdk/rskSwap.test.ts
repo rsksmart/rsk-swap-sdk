@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach, jest } from '@jest/globals'
+import { describe, expect, test, beforeEach, afterEach, jest } from '@jest/globals'
 
 import * as getProvidersMod from './getProviders'
 import * as getProviderMod from './getProvider'
@@ -43,18 +43,27 @@ describe('RskSwapSDK class should', () => {
   const apiUrl = 'http://localhost:8080/api'
   let sdk: RskSwapSDK
   let connectionMock: BlockchainConnection
+  let fetchMock: jest.SpiedFunction<typeof fetch>
   const httpClientMatcher = expect.objectContaining({
     get: expect.any(Function),
     post: expect.any(Function),
     getCaptchaToken: expect.any(Function)
   })
+  const serveNetwork = (bitcoinNetwork: string, status = 200): void => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ bitcoinNetwork }), { status }))
+  }
 
   beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch')
+    serveNetwork('mainnet')
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     connectionMock = jest.mocked({
       getChainHeight: async () => Promise.resolve(1)
     } as BlockchainConnection)
     sdk = new RskSwapSDK('Local', connectionMock)
+  })
+  afterEach(() => {
+    fetchMock.mockRestore()
   })
   test('initialize properly', async () => {
     jest.clearAllMocks()
@@ -70,6 +79,7 @@ describe('RskSwapSDK class should', () => {
     ['Testnet', networks.testnet, 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq']
   ] as Array<[RskSwapEnvironmentName, typeof networks.bitcoin, string, string]>)('use the %s Bitcoin network for BIP21', async (envName, network, validAddress, otherNetworkAddress) => {
     jest.clearAllMocks()
+    serveNetwork(network === networks.bitcoin ? 'mainnet' : 'testnet')
     sdk = new RskSwapSDK(envName, connectionMock)
     expect(ChangellyClient).toHaveBeenCalledWith(network)
     expect((sdk as any).providerClientResolver.get('SYMBIOSIS').bitcoinNetwork).toBe(network)
@@ -121,6 +131,78 @@ describe('RskSwapSDK class should', () => {
     expect(result).toEqual(mockResult)
     expect(createSwapMod.createSwap).toHaveBeenCalledTimes(1)
     expect(createSwapMod.createSwap).toHaveBeenCalledWith(apiUrl, httpClientMatcher, expect.any(ProviderClientResolver), args)
+  })
+  describe('check the Bitcoin network of the API', () => {
+    const swapArgs: CreateSwapArgs = {
+      providerId: 'PROVIDER1',
+      address: '0x123456789',
+      fromToken: 'ETH',
+      toToken: 'BTC',
+      fromAmount: BigInt(1),
+      refundAddress: '0x123456789',
+      fromNetwork: '1',
+      toNetwork: 'BTC',
+      context: {}
+    }
+    const bip21 = { type: 'BIP-21', data: { address: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq' } } as const
+    const eip681 = { type: 'EIP-681', data: { address: '0x52908400098527886E0F7030069857D2E4169EE7' } } as const
+
+    test('not create the swap when the API serves another Bitcoin network', async () => {
+      serveNetwork('testnet')
+      await expect(sdk.createNewSwap(swapArgs)).rejects.toMatchObject({
+        code: 'RskSwap-SDK-010',
+        details: { apiNetwork: 'testnet', sdkNetwork: 'mainnet' }
+      })
+      expect(createSwapMod.createSwap).not.toHaveBeenCalled()
+    })
+    test('read the network from the API of the environment before the first swap and only once', async () => {
+      jest.spyOn(createSwapMod, 'createSwap').mockResolvedValue({} as any)
+      await sdk.createNewSwap(swapArgs)
+      await sdk.createNewSwap(swapArgs)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock).toHaveBeenCalledWith(`${apiUrl}/config`, expect.anything())
+    })
+    test('stop a BIP-21 QR code when the API serves another Bitcoin network', async () => {
+      serveNetwork('testnet')
+      await expect(sdk.getQrCode(bip21)).rejects.toMatchObject({ code: 'RskSwap-SDK-010' })
+    })
+    test('not read the network of the API for an EIP-681 QR code', async () => {
+      serveNetwork('testnet')
+      await expect(sdk.getQrCode(eip681)).resolves.toMatch(/^data:image\/png;base64,/)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+    test('let the integrator check at startup with verifyApiNetwork', async () => {
+      await expect(sdk.verifyApiNetwork()).resolves.toBeUndefined()
+      serveNetwork('regtest')
+      sdk = new RskSwapSDK('Local', connectionMock)
+      await expect(sdk.verifyApiNetwork()).rejects.toMatchObject({
+        code: 'RskSwap-SDK-010',
+        details: { apiNetwork: 'regtest', sdkNetwork: 'mainnet' }
+      })
+    })
+    test('skip the check when skipApiNetworkCheck is set', async () => {
+      serveNetwork('testnet')
+      jest.spyOn(createSwapMod, 'createSwap').mockResolvedValueOnce({} as any)
+      sdk = new RskSwapSDK('Local', connectionMock, { skipApiNetworkCheck: true })
+      await expect(sdk.createNewSwap(swapArgs)).resolves.toBeDefined()
+      await expect(sdk.verifyApiNetwork()).resolves.toBeUndefined()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+    test('send its warnings to the logger option', async () => {
+      serveNetwork('mainnet', 404)
+      const logger = { warn: jest.fn<(message: string) => void>() }
+      sdk = new RskSwapSDK('Local', connectionMock, { logger })
+      await sdk.verifyApiNetwork()
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('/config'))
+    })
+    test('send its warnings to the console when there is no logger option', async () => {
+      serveNetwork('mainnet', 404)
+      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await sdk.verifyApiNetwork()
+      expect(consoleWarn).toHaveBeenCalledTimes(1)
+      consoleWarn.mockRestore()
+    })
   })
   test('invoke getSwapStatus properly', async () => {
     const mockResult: any = { value: 3 }
