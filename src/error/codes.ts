@@ -29,5 +29,9 @@ export const RSK_SWAP_ERROR_CODES = deepFreeze({
   INVALID_ENVIRONMENT: {
     code: 'RskSwap-SDK-008',
     description: 'Invalid environment'
+  },
+  UNSUPPORTED_PROVIDER: {
+    code: 'RskSwap-SDK-009',
+    description: "Provider not available on the SDK's Bitcoin network"
   }
 } as const)

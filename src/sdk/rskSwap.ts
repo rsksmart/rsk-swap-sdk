@@ -28,10 +28,8 @@ import { getPrices, type GetPricesArgs } from './getPrices'
 import { listTokens } from './listTokens'
 import { type SwapAction, type SwapWithAction } from '../providers/types'
 import { ProviderClientResolver } from '../providers/resolver'
-import { ChangellyClient } from '../providers/changelly/changelly'
-import { SymbiosisClient } from '../providers/symbiosis/symbiosis'
 import { getQrCode, type GetQrCodeArgs } from './getQrCode'
-import { LiFiClient } from '../providers/lifi/lifi'
+import { PROVIDER_DEFINITIONS } from '../providers/definitions'
 import { type Network } from 'bitcoinjs-lib'
 import { getBitcoinNetwork } from '../utils/chain'
 
@@ -74,10 +72,11 @@ export class RskSwapSDK {
     )
     this.environment = resolveEnvironment(environment)
     this.bitcoinNetwork = getBitcoinNetwork(this.environment)
-    this.providerClientResolver = new ProviderClientResolver()
-      .register('CHANGELLY', new ChangellyClient(this.bitcoinNetwork))
-      .register('SYMBIOSIS', new SymbiosisClient(this.bitcoinNetwork))
-      .register('LIFI', new LiFiClient())
+    this.providerClientResolver = ProviderClientResolver.forNetwork(
+      PROVIDER_DEFINITIONS,
+      this.environment.bitcoinNetwork,
+      this.bitcoinNetwork
+    )
   }
 
   /**
