@@ -1,5 +1,5 @@
 import { assertTruthy } from '@rsksmart/bridges-core-sdk'
-import { type SwapProviderClient, type ProviderContext, type SwapAction, type TxData } from '../types'
+import { type SwapProviderClient, type ProviderContext, type ProviderDefinition, type SwapAction, type TxData } from '../types'
 import { type CreateSwapArgs } from '../../sdk/createSwap'
 import { type CreateSwapResult, type Swap } from '../../api'
 import { createApprovalHandler } from '../approval'
@@ -51,4 +51,10 @@ export class LiFiClient implements SwapProviderClient {
         throw new Error(`Action type ${actionType} not supported for LI.FI`)
     }
   }
+}
+
+export const lifiProvider: ProviderDefinition = {
+  id: 'LIFI',
+  bitcoinNetworks: ['mainnet'],
+  create: () => new LiFiClient()
 }

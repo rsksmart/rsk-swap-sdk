@@ -69,4 +69,24 @@ export class RskSwapError extends BridgeError {
       details: { action }
     })
   }
+
+  static invalidEnvironment (cause: string, details: Record<string, unknown>): RskSwapError {
+    return new RskSwapError({
+      timestamp: Date.now(),
+      recoverable: false,
+      message: `${RSK_SWAP_ERROR_CODES.INVALID_ENVIRONMENT.description}: ${cause}`,
+      code: RSK_SWAP_ERROR_CODES.INVALID_ENVIRONMENT.code,
+      details: { cause, ...details }
+    })
+  }
+
+  static unsupportedProvider (providerId: string, bitcoinNetwork: string): RskSwapError {
+    return new RskSwapError({
+      timestamp: Date.now(),
+      recoverable: false,
+      message: `${RSK_SWAP_ERROR_CODES.UNSUPPORTED_PROVIDER.description}: ${providerId} does not support Bitcoin ${bitcoinNetwork}`,
+      code: RSK_SWAP_ERROR_CODES.UNSUPPORTED_PROVIDER.code,
+      details: { provider: providerId, bitcoinNetwork }
+    })
+  }
 }
