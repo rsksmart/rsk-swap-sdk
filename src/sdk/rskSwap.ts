@@ -32,6 +32,7 @@ import { getQrCode, type GetQrCodeArgs } from './getQrCode'
 import { PROVIDER_DEFINITIONS } from '../providers/definitions'
 import { type Network } from 'bitcoinjs-lib'
 import { getBitcoinNetwork } from '../utils/chain'
+import { TOKEN_REGISTRIES, type TokenRegistry } from '../constants/tokens'
 
 /** Options to customize the {@link RskSwapSDK} instance. */
 export interface RskSwapSDKOptions {
@@ -51,6 +52,7 @@ export class RskSwapSDK {
   private readonly bitcoinNetwork: Network
   private connection: BlockchainConnection
   private readonly providerClientResolver: ProviderClientResolver
+  private readonly tokenRegistry: TokenRegistry
 
   /**
    * Create a RskSwapSDK client instance.
@@ -77,6 +79,7 @@ export class RskSwapSDK {
       this.environment.bitcoinNetwork,
       this.bitcoinNetwork
     )
+    this.tokenRegistry = TOKEN_REGISTRIES[this.environment.bitcoinNetwork]
   }
 
   /**
@@ -104,9 +107,10 @@ export class RskSwapSDK {
    *
    * @param { CreateSwapArgs } args The swap creation arguments.
    * @returns { SwapWithAction } The swap with the action to execute its payment
+   * @throws {RskSwapError} UNSUPPORTED_TOKEN if the origin network and token are not in the registry of the SDK's Bitcoin network
    */
   async createNewSwap (args: CreateSwapArgs): Promise<SwapWithAction> {
-    return createSwap(this.environment.api, this.httpClient, this.providerClientResolver, args)
+    return createSwap(this.environment.api, this.httpClient, this.providerClientResolver, args, this.tokenRegistry)
   }
 
   /**

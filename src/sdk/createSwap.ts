@@ -3,7 +3,7 @@ import { validateRequiredFields, type HttpClient } from '@rsksmart/bridges-core-
 import { type SwapAction, type SwapWithAction } from '../providers/types'
 import { type ProviderClientResolver } from '../providers/resolver'
 import { RskSwapError } from '../error/error'
-import { TOKEN_REGISTRY, type PinnedToken } from '../constants/tokens'
+import { findToken, type PinnedToken, type TokenRegistry } from '../constants/tokens'
 import { isBtcChain, isEvmChain } from '../utils/chain'
 
 const CONTRACT_INTERACTION_PROVIDERS = ['SYMBIOSIS']
@@ -11,7 +11,7 @@ const CONTRACT_INTERACTION_PROVIDERS = ['SYMBIOSIS']
 /** Arguments to create a new swap with a specific provider (see {@link RskSwapSDK.createNewSwap}). The provider-specific `context` is generated internally by the SDK and can't be passed in. */
 export type CreateSwapArgs = Omit<CreateSwapRQ, 'context'>
 
-export async function createSwap (apiUrl: string, client: HttpClient, clientResolver: ProviderClientResolver, args: CreateSwapArgs): Promise<SwapWithAction> {
+export async function createSwap (apiUrl: string, client: HttpClient, clientResolver: ProviderClientResolver, args: CreateSwapArgs, tokenRegistry: TokenRegistry): Promise<SwapWithAction> {
   const swapProviderClient = clientResolver.get(args.providerId)
   const context = swapProviderClient.createContext(args)
   const request: CreateSwapRQ = {
@@ -20,7 +20,7 @@ export async function createSwap (apiUrl: string, client: HttpClient, clientReso
   }
   const url = new URL(apiUrl + Routes.createSwap)
   validateRequiredFields(request, ...createSwapArgsRequiredFields)
-  const fromToken = TOKEN_REGISTRY[request.fromNetwork]?.[request.fromToken]
+  const fromToken = findToken(tokenRegistry, request.fromNetwork, request.fromToken)
   if (!fromToken) {
     throw RskSwapError.unsupportedToken(request.fromNetwork, request.fromToken)
   }

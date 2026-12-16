@@ -66,6 +66,20 @@ Re-exported from the generated API bindings ([`src/api/bindings/data-contracts.t
 
 The `RskSwapSDK` constructor takes either an environment name or an `{ api, bitcoinNetwork }` object, for setups the names do not cover (for example a local API on testnet or regtest). No name selects regtest. The environment is fixed once the instance is built. The constructor throws an `RskSwapError` with code `RskSwap-SDK-008` when the name is unknown, when `bitcoinNetwork` is not one of the accepted networks, or when `api` is not a string, is not a valid URL, or has credentials, a query string or a fragment; `http` is accepted only for `localhost` and `127.0.0.1`. The `api` is stored in its parsed form, without trailing slashes, because the SDK appends each route to it. In the error, a value is shown without its query string and fragment, and as `[hidden]` if what remains contains `@` or one of its full-width forms; an `api` or a `bitcoinNetwork` that is not text is shown as its type. This keeps a password or a token from reaching a log. A password written without `@`, as in `https://host:secret/api`, and the path of the `api` are shown as given.
 
+## Origin tokens
+
+`createNewSwap` only accepts an origin token that is in the registry of the SDK's Bitcoin network, and throws an `RskSwapError` with code `RskSwap-SDK-006` before calling the API when it is not. The SDK picks the registry once, when it is built, from the Bitcoin network of its environment. It never takes the registry, or the network that selects it, from the API.
+
+The provider is checked first. A provider that does not support the SDK's Bitcoin network fails with `RskSwap-SDK-009` before the registry is looked at. Every bundled provider is mainnet-only, so today a testnet or a regtest SDK throws `RskSwap-SDK-009` for any of them, and `RskSwap-SDK-006` is reachable on those networks only once a provider that serves them is added.
+
+| Bitcoin network | Origin tokens |
+|---|---|
+| `mainnet` | Native and ERC-20 tokens on chains `1`, `30` and `56`, BTC on `BTC`, and BTC on `LN` (Lightning) |
+| `testnet` | Native tokens only: `tBTC` on `BTC` and on `LN`, and `tRBTC` on chain `31`, the only EVM chain on testnet |
+| `regtest` | None: no origin is accepted |
+
+The `LN` entries are for providers that take a Lightning payment. No provider in this SDK serves an `LN` origin yet. On mainnet, an `LN` origin with an existing provider passes this check and the API rejects the pair; Satora, which takes it, is not in the SDK yet. A testnet symbol on a mainnet SDK, or a mainnet symbol on a testnet SDK, fails with `RskSwap-SDK-006`. Adding a token is one entry in the registry of its network, in [`src/constants/tokens.ts`](../src/constants/tokens.ts).
+
 ## Extension point
 
 The swap-provider integration contract (`SwapProviderClient`) and its bundled implementations are documented separately in [`providers.md`](./providers.md) — it isn't re-exported from `index.ts` since SDK consumers select a provider by `providerId` string rather than implementing the interface themselves today, but it's the extension point new provider integrations are built against.

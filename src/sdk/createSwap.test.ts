@@ -7,6 +7,7 @@ import { ProviderClientResolver } from '../providers/resolver'
 import JSONbig from 'json-bigint'
 import { sanitizeSwap } from '../utils/sanitization'
 import { RSK_SWAP_ERROR_CODES } from '../error/codes'
+import { TOKEN_REGISTRIES, TOKEN_REGISTRY } from '../constants/tokens'
 
 const serializer = JSONbig({ useNativeBigInt: true })
 
@@ -90,7 +91,7 @@ describe('createSwap function should', () => {
         value: '0x02BC'
       }
     })
-    const result = await createSwap(url, httpClient, providerResolver, params)
+    const result = await createSwap(url, httpClient, providerResolver, params, TOKEN_REGISTRY)
     expect(serializer.stringify(result)).toEqual(serializer.stringify({
       swap: {
         providerSwapId: '123',
@@ -168,7 +169,7 @@ describe('createSwap function should', () => {
     for (const field in params) {
       const copy = structuredClone(params)
       delete copy[field as keyof CreateSwapArgs] // eslint-disable-line @typescript-eslint/no-dynamic-delete
-      await expect(createSwap(url, httpClient, providerResolver, copy)).rejects.toThrow(`Validation failed for object with following missing properties: ${field}`)
+      await expect(createSwap(url, httpClient, providerResolver, copy, TOKEN_REGISTRY)).rejects.toThrow(`Validation failed for object with following missing properties: ${field}`)
       totalFields++
     }
     expect(providerClientMock.createContext).toHaveBeenCalledTimes(totalFields)
@@ -188,7 +189,7 @@ describe('createSwap function should', () => {
       toNetwork: 'BTC'
     }
     providerClientMock.validateAddress.mockResolvedValue(false)
-    await createSwap(url, httpClient, providerResolver, params)
+    await createSwap(url, httpClient, providerResolver, params, TOKEN_REGISTRY)
       .catch(e => {
         expect(e.message).toBe('Untrusted destination address')
         expect(e.details.cause).toEqual('Address returned by the server (a-payment-address) does not meet the requirements for the client to consider it as valid')
@@ -240,7 +241,7 @@ describe('createSwap function should', () => {
     const manipulatedResult = structuredClone(mockResult);
     (manipulatedResult.swap.context as { publicKey: string }).publicKey = 'manipulated-key'
     httpClient.post = jest.fn<any>().mockResolvedValueOnce(manipulatedResult)
-    await expect(createSwap(url, httpClient, providerResolver, params)).rejects.toThrow('The result returned with the API doesn\'t match with the request')
+    await expect(createSwap(url, httpClient, providerResolver, params, TOKEN_REGISTRY)).rejects.toThrow('The result returned with the API doesn\'t match with the request')
   })
 
   describe('when the API returns fromAmount', () => {
@@ -263,7 +264,7 @@ describe('createSwap function should', () => {
       const result = structuredClone(mockResult);
       (result.swap as { fromAmount: unknown }).fromAmount = fromAmount
       httpClient.post = jest.fn<any>().mockResolvedValueOnce(result)
-      await expect(createSwap('http://localhost:8080', httpClient, providerResolver, params)).rejects.toThrow('The result returned with the API doesn\'t match with the request')
+      await expect(createSwap('http://localhost:8080', httpClient, providerResolver, params, TOKEN_REGISTRY)).rejects.toThrow('The result returned with the API doesn\'t match with the request')
       expect(providerClientMock.validateAddress).not.toHaveBeenCalled()
       expect(providerClientMock.generateAction).not.toHaveBeenCalled()
     })
@@ -273,7 +274,7 @@ describe('createSwap function should', () => {
       const result = structuredClone(mockResult)
       result.swap.fromAmount = unsafeAmount
       httpClient.post = jest.fn<any>().mockResolvedValueOnce(result)
-      await expect(createSwap('http://localhost:8080', httpClient, providerResolver, { ...params, fromAmount: BigInt(unsafeAmount) })).rejects.toThrow('The result returned with the API doesn\'t match with the request')
+      await expect(createSwap('http://localhost:8080', httpClient, providerResolver, { ...params, fromAmount: BigInt(unsafeAmount) }, TOKEN_REGISTRY)).rejects.toThrow('The result returned with the API doesn\'t match with the request')
       expect(providerClientMock.validateAddress).not.toHaveBeenCalled()
       expect(providerClientMock.generateAction).not.toHaveBeenCalled()
     })
@@ -284,7 +285,7 @@ describe('createSwap function should', () => {
       httpClient.post = jest.fn<any>().mockResolvedValueOnce(result)
       providerClientMock.validateAddress.mockResolvedValue(true)
       providerClientMock.generateAction.mockResolvedValue({ type: 'ERC20-PAYMENT', data: { to: 'a-payment-address', data: '0x', value: '0x0' } })
-      const created = await createSwap('http://localhost:8080', httpClient, providerResolver, params)
+      const created = await createSwap('http://localhost:8080', httpClient, providerResolver, params, TOKEN_REGISTRY)
       expect(created.swap.fromAmount).toBe(BigInt(500))
       expect(providerClientMock.generateAction).toHaveBeenCalledWith(expect.objectContaining({ swap: expect.objectContaining({ fromAmount: BigInt(500) }) }), { type: 'native-evm', decimals: 18 })
     })
@@ -325,7 +326,7 @@ describe('createSwap function should', () => {
     ] as const)('accept from %s a swap paid from %s with %s as %s bound to chain %s', async (providerId, fromNetwork, fromToken, actionType, chainId) => {
       const args = buildArgs(providerId, fromNetwork, fromToken)
       mockApiResult(args, actionType)
-      const result = await createSwap(url, httpClient, providerResolver, args)
+      const result = await createSwap(url, httpClient, providerResolver, args, TOKEN_REGISTRY)
       expect(result.action.fromNetwork).toBe(fromNetwork)
       expect(result.action.chainId).toBe(chainId)
       expect(providerClientMock.generateAction).toHaveBeenCalledTimes(1)
@@ -342,7 +343,7 @@ describe('createSwap function should', () => {
     ] as const)('reject from %s a swap paid from %s with %s as %s', async (providerId, fromNetwork, fromToken, actionType) => {
       const args = buildArgs(providerId, fromNetwork, fromToken)
       mockApiResult(args, actionType)
-      await expect(createSwap(url, httpClient, providerResolver, args))
+      await expect(createSwap(url, httpClient, providerResolver, args, TOKEN_REGISTRY))
         .rejects.toMatchObject({ code: RSK_SWAP_ERROR_CODES.MANIPULATED_API_RESPONSE.code })
       expect(providerClientMock.generateAction).not.toHaveBeenCalled()
     })
@@ -353,11 +354,47 @@ describe('createSwap function should', () => {
       ['31', 'tRBTC'],
       ['BTC', 'RBTC']
     ])('reject a swap paid from %s with %s before calling the API', async (fromNetwork, fromToken) => {
-      await expect(createSwap(url, httpClient, providerResolver, buildArgs('CHANGELLY', fromNetwork, fromToken)))
+      await expect(createSwap(url, httpClient, providerResolver, buildArgs('CHANGELLY', fromNetwork, fromToken), TOKEN_REGISTRY))
         .rejects.toMatchObject({
           code: RSK_SWAP_ERROR_CODES.UNSUPPORTED_TOKEN.code,
           details: { cause: `Token ${fromToken} is not supported on ${fromNetwork}`, network: fromNetwork, token: fromToken }
         })
+      expect(httpClient.post).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['LIFI', '31', 'tRBTC', 'EVM-NATIVE-PAYMENT', 31],
+      ['CHANGELLY', 'BTC', 'tBTC', 'BIP21', undefined]
+    ] as const)('accept on the testnet registry from %s a swap paid from %s with %s as %s bound to chain %s', async (providerId, fromNetwork, fromToken, actionType, chainId) => {
+      const args = buildArgs(providerId, fromNetwork, fromToken)
+      mockApiResult(args, actionType)
+      const result = await createSwap(url, httpClient, providerResolver, args, TOKEN_REGISTRIES.testnet)
+      expect(result.action.fromNetwork).toBe(fromNetwork)
+      expect(result.action.chainId).toBe(chainId)
+    })
+
+    test.each([
+      ['testnet', '30', 'RBTC'],
+      ['testnet', '1', 'ETH'],
+      ['testnet', 'BTC', 'BTC'],
+      ['mainnet', 'BTC', 'tBTC'],
+      ['mainnet', '31', 'tRBTC'],
+      ['regtest', 'BTC', 'BTC'],
+      ['regtest', '31', 'tRBTC']
+    ] as const)('reject on the %s registry a swap paid from %s with %s before calling the API', async (registry, fromNetwork, fromToken) => {
+      await expect(createSwap(url, httpClient, providerResolver, buildArgs('CHANGELLY', fromNetwork, fromToken), TOKEN_REGISTRIES[registry]))
+        .rejects.toMatchObject({ code: RSK_SWAP_ERROR_CODES.UNSUPPORTED_TOKEN.code })
+      expect(httpClient.post).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['BTC', 'constructor'],
+      ['BTC', 'toString'],
+      ['__proto__', 'toString'],
+      ['30', 'hasOwnProperty']
+    ])('reject a swap paid from %s with the inherited key %s before calling the API', async (fromNetwork, fromToken) => {
+      await expect(createSwap(url, httpClient, providerResolver, buildArgs('CHANGELLY', fromNetwork, fromToken), TOKEN_REGISTRY))
+        .rejects.toMatchObject({ code: RSK_SWAP_ERROR_CODES.UNSUPPORTED_TOKEN.code })
       expect(httpClient.post).not.toHaveBeenCalled()
     })
   })
