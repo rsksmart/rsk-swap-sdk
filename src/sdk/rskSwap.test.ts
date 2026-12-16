@@ -19,6 +19,7 @@ import { networks } from 'bitcoinjs-lib'
 import { type RskSwapEnvironment, type RskSwapEnvironmentName } from '../constants/environment'
 import { RskSwapError } from '../error/error'
 import { RSK_SWAP_ERROR_CODES } from '../error/codes'
+import { TOKEN_REGISTRIES } from '../constants/tokens'
 
 jest.mock('./getProviders')
 jest.mock('./getProvider')
@@ -146,7 +147,39 @@ describe('RskSwapSDK class should', () => {
     const result = await sdk.createNewSwap(args)
     expect(result).toEqual(mockResult)
     expect(createSwapMod.createSwap).toHaveBeenCalledTimes(1)
-    expect(createSwapMod.createSwap).toHaveBeenCalledWith(apiUrl, httpClientMatcher, expect.any(ProviderClientResolver), args)
+    expect(createSwapMod.createSwap).toHaveBeenCalledWith(apiUrl, httpClientMatcher, expect.any(ProviderClientResolver), args, TOKEN_REGISTRIES.mainnet)
+  })
+  describe('pick the origin-token registry of its Bitcoin network and hand it to createSwap', () => {
+    const swapArgs: CreateSwapArgs = {
+      providerId: 'PROVIDER1',
+      address: '0x123456789',
+      fromToken: 'ETH',
+      toToken: 'BTC',
+      fromAmount: BigInt(1),
+      refundAddress: '0x123456789',
+      fromNetwork: '1',
+      toNetwork: 'BTC',
+      context: {}
+    }
+    const registryUsedBy = async (environment: RskSwapEnvironmentName | RskSwapEnvironment): Promise<unknown> => {
+      jest.spyOn(createSwapMod, 'createSwap').mockResolvedValueOnce({} as any)
+      await new RskSwapSDK(environment, connectionMock).createNewSwap(swapArgs)
+      return (createSwapMod.createSwap as jest.Mock).mock.calls.at(-1)?.[4]
+    }
+
+    test.each([
+      ['Mainnet', 'mainnet'],
+      ['StagingMainnet', 'mainnet'],
+      ['Local', 'mainnet'],
+      ['Testnet', 'testnet'],
+      ['StagingTestnet', 'testnet']
+    ] as const)('on %s use the %s registry', async (envName, network) => {
+      expect(await registryUsedBy(envName)).toBe(TOKEN_REGISTRIES[network])
+    })
+
+    test.each(['mainnet', 'testnet', 'regtest'] as const)('on a custom environment on %s use the %s registry', async (network) => {
+      expect(await registryUsedBy({ api: apiUrl, bitcoinNetwork: network })).toBe(TOKEN_REGISTRIES[network])
+    })
   })
   test('invoke getSwapStatus properly', async () => {
     const mockResult: any = { value: 3 }

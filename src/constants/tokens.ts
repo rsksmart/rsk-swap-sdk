@@ -1,5 +1,6 @@
 import { deepFreeze } from '@rsksmart/bridges-core-sdk'
 import { type Token } from '../api'
+import { type BitcoinNetworkName } from './environment'
 
 export const BTC_DECIMALS = 8 as const
 export const EVM_NATIVE_DECIMALS = 18 as const
@@ -13,8 +14,14 @@ export interface PinnedToken {
 }
 
 /** Tokens the SDK accepts as the origin of a swap, by network and symbol. */
-export const TOKEN_REGISTRY: Readonly<Record<string, Readonly<Record<string, PinnedToken>>>> = deepFreeze({
+export type TokenRegistry = Readonly<Record<string, Readonly<Record<string, PinnedToken>>>>
+
+const MAINNET_TOKENS: TokenRegistry = deepFreeze({
   BTC: {
+    BTC: { type: 'native-btc', decimals: BTC_DECIMALS }
+  },
+  // Lightning origin, for providers that take a BOLT11 payment (Satora)
+  LN: {
     BTC: { type: 'native-btc', decimals: BTC_DECIMALS }
   },
   1: {
@@ -39,3 +46,39 @@ export const TOKEN_REGISTRY: Readonly<Record<string, Readonly<Record<string, Pin
     USDC: { type: 'erc20', decimals: 18, address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d' }
   }
 })
+
+// Native tokens only: they have no contract to check on-chain, and no provider
+// serves a testnet ERC-20 yet. Add an entry here when one does
+const TESTNET_TOKENS: TokenRegistry = deepFreeze({
+  BTC: {
+    tBTC: { type: 'native-btc', decimals: BTC_DECIMALS }
+  },
+  LN: {
+    tBTC: { type: 'native-btc', decimals: BTC_DECIMALS }
+  },
+  31: {
+    tRBTC: { type: 'native-evm', decimals: EVM_NATIVE_DECIMALS }
+  }
+})
+
+// No provider serves regtest, so no origin token is accepted on it
+const REGTEST_TOKENS: TokenRegistry = deepFreeze({})
+
+/** Origin-token registry of each Bitcoin network. The SDK picks one when it is built. */
+export const TOKEN_REGISTRIES: Readonly<Record<BitcoinNetworkName, TokenRegistry>> = deepFreeze({
+  mainnet: MAINNET_TOKENS,
+  testnet: TESTNET_TOKENS,
+  regtest: REGTEST_TOKENS
+})
+
+/** Mainnet registry. New code should use {@link TOKEN_REGISTRIES}. */
+export const TOKEN_REGISTRY = MAINNET_TOKENS
+
+const hasOwn = (object: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(object, key)
+
+/** The registry entry of a token, or `undefined` when the network or the symbol is not an own entry of the registry. */
+export function findToken (registry: TokenRegistry, network: string, symbol: string): PinnedToken | undefined {
+  const tokens = hasOwn(registry, network) ? registry[network] : undefined
+  return tokens !== undefined && hasOwn(tokens, symbol) ? tokens[symbol] : undefined
+}

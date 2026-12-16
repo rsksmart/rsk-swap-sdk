@@ -90,6 +90,8 @@ Finally, the created swap will contain a SwapAction indicating the SDK the requi
 ## Configuration
 This SDK only requires the BlockchainConnection class instance and the environment to be used, either a name or an `{ api, bitcoinNetwork }` object. Regarding the BlockchainConnection it mustn't be readonly as the SDK will try to broadcast transactions during the execute step.
 
+The origin token of a swap must be in the registry of the SDK's Bitcoin network, otherwise `createNewSwap` throws `RskSwap-SDK-006` before calling the API. See [`docs/api.md`](./docs/api.md#origin-tokens).
+
 ## Local Development
 
 If you want to contribute to the SDK or build it from source, you'll need to set up your local development environment.
