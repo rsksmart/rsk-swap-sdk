@@ -22,17 +22,14 @@ export type SwapWithUsdFees = Swap & { usdFees: UsdFeeSummary }
 const isUsd = (symbol?: string): boolean => symbol?.toUpperCase() === 'USD'
 const isAddress = (symbol: string): boolean => symbol.startsWith('0x')
 
-function resolveSymbol(symbol: string, known: string[]): string | undefined {
-  if (isAddress(symbol)) return undefined
-  const upper = symbol.toUpperCase()
-  return known
-    .filter(k => upper.endsWith(k))
-    .sort((a, b) => b.length - a.length)[0]
-}
+const WRAPPED_PREFIX = /^s(?:ym?)?/i
 
 const symbolCandidates = (symbol: string): string[] => isAddress(symbol)
   ? []
-  : Array.from({ length: Math.max(symbol.length - 2, 1) }, (_, i) => symbol.toUpperCase().slice(i))
+  : [...new Set([symbol, symbol.replace(WRAPPED_PREFIX, '')].filter(s => s !== '').map(s => s.toUpperCase()))]
+
+const resolveSymbol = (symbol: string, known: string[]): string | undefined =>
+  symbolCandidates(symbol).find(c => known.includes(c))
 
 export function toUsdFees(fees: Fee[], prices: CoinPrice[]): UsdFeeSummary {
   const priceBySymbol = new Map(prices.map(p => [p.name.toUpperCase(), p.price]))

@@ -68,14 +68,21 @@ describe('toUsdFees should', () => {
     expect(result.totalUsd).toBeNull()
     expect(result.fullyPriced).toBe(false)
   })
-  test('not price a token address, even when it ends with a known symbol', () => {
+  test('not price a token address', () => {
     const result = toUsdFees([{ type: 'FIXED_SERVICE_FEE', amount: BigInt(1), symbol: '0xabcdef0123456789abcdef0123456789abcdcafe', decimals: 18 }], [{ name: 'CAFE', price: 1 }])
     expect(result.fees[0]!.usd).toBeNull()
     expect(result.fullyPriced).toBe(false)
   })
-  test('price a wrapped token as the longest known symbol it ends with', () => {
+  test('price a wrapped token as its underlying token', () => {
     const result = toUsdFees([{ type: 'FIXED_SERVICE_FEE', amount: BigInt(100_000_000), symbol: 'sRBTC', decimals: 8 }], prices)
     expect(result.totalUsd).toBe(90_000)
+  })
+  test('not price a token as another token whose symbol it ends with', () => {
+    const result = toUsdFees([
+      { type: 'FIXED_SERVICE_FEE', amount: BigInt(1), symbol: 'RBTC', decimals: 8 },
+      { type: 'FIXED_SERVICE_FEE', amount: BigInt(1), symbol: 'USDRIF', decimals: 18 }
+    ], [{ name: 'BTC', price: 100_000 }, { name: 'RIF', price: 0.05 }])
+    expect(result.fees.map(f => f.usd)).toEqual([null, null])
   })
 })
 
@@ -97,16 +104,19 @@ describe('estimateSwapWithUsdFees should', () => {
     expect(results[1]!.usdFees.totalUsd).toBeCloseTo(3)
     expect(client.get).toHaveBeenCalledTimes(2)
     const priceUrl = new URL((client.get as jest.Mock).mock.calls[1]![0] as string)
-    expect(priceUrl.searchParams.get('currencies')?.split(',')).toEqual(['SUSDC', 'USDC', 'SDC', 'USDT0', 'SDT0', 'DT0'])
+    expect(priceUrl.searchParams.get('currencies')?.split(',')).toEqual(['SUSDC', 'USDC', 'USDT0'])
   })
-  test('request prices for symbols shorter than 3 characters', async () => {
+  test('fetch the exact symbol when only a shorter one is supplied', async () => {
     const client = mockClient({
-      '/swaps/estimate': [estimation([{ type: 'FIXED_SERVICE_FEE', amount: BigInt(1_000_000), symbol: 'OP', decimals: 6 }])],
-      '/price-feeder': [{ name: 'OP', price: 2 }]
+      '/swaps/estimate': [estimation([
+        { type: 'FIXED_SERVICE_FEE', amount: BigInt(100_000_000), symbol: 'RBTC', decimals: 8 },
+        { type: 'FIXED_SERVICE_FEE', amount: BigInt(10n ** 18n), symbol: 'USDRIF', decimals: 18 }
+      ])],
+      '/price-feeder': [{ name: 'RBTC', price: 90_000 }, { name: 'USDRIF', price: 1 }]
     })
-    const result = (await estimateSwapWithUsdFees(url, client, args))[0]!
-    expect(result.usdFees.totalUsd).toBe(2)
-    expect(new URL((client.get as jest.Mock).mock.calls[1]![0] as string).searchParams.get('currencies')).toBe('OP')
+    const result = (await estimateSwapWithUsdFees(url, client, args, [{ name: 'BTC', price: 100_000 }, { name: 'RIF', price: 0.05 }]))[0]!
+    expect(result.usdFees.totalUsd).toBe(90_001)
+    expect(new URL((client.get as jest.Mock).mock.calls[1]![0] as string).searchParams.get('currencies')).toBe('RBTC,USDRIF')
   })
   test('not request prices for fees whose symbol is a token address', async () => {
     const addressFee: Fee = { type: 'FIXED_SERVICE_FEE', amount: BigInt(1), symbol: '0xabcdef0123456789abcdef0123456789abcdef01', decimals: 18 }
