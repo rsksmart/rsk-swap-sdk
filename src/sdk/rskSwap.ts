@@ -26,6 +26,12 @@ import { getProvider } from './getProvider'
 import { executeSwap } from './executeSwap'
 import { getSwapLimits, type SwapLimitsArgs } from './getLimits'
 import { getPrices, type GetPricesArgs } from './getPrices'
+import {
+  estimateSwapWithUsdFees,
+  getSwapWithUsdFees,
+  type SwapEstimationWithUsdFees,
+  type SwapWithUsdFees
+} from './usdFees'
 import { listTokens } from './listTokens'
 import { type SwapAction, type SwapWithAction } from '../providers/types'
 import { ProviderClientResolver } from '../providers/resolver'
@@ -102,6 +108,18 @@ export class RskSwapSDK {
   }
 
   /**
+   * @param { SwapEstimationArgs } estimationArgs The estimation arguments.
+   * @param { CoinPrice[] } prices Optional known prices; only missing ones are fetched.
+   * @returns { SwapEstimationWithUsdFees[] } The estimations with their `usdFees`.
+   */
+  async estimateSwapWithUsdFees (
+    estimationArgs: SwapEstimationArgs,
+    prices?: CoinPrice[]
+  ): Promise<SwapEstimationWithUsdFees[]> {
+    return estimateSwapWithUsdFees(this.environment.api, this.httpClient, estimationArgs, prices)
+  }
+
+  /**
    * Create a new swap with a specific provider.
    *
    * @param { CreateSwapArgs } args The swap creation arguments.
@@ -119,6 +137,15 @@ export class RskSwapSDK {
    */
   async getSwapStatus (id: SwapId): Promise<Swap> {
     return getSwap(this.environment.api, this.httpClient, id)
+  }
+
+  /**
+   * @param { SwapId } id The swap id.
+   * @param { CoinPrice[] } prices Optional known prices; only missing ones are fetched.
+   * @returns { SwapWithUsdFees } The swap with its `usdFees`.
+   */
+  async getSwapStatusWithUsdFees (id: SwapId, prices?: CoinPrice[]): Promise<SwapWithUsdFees> {
+    return getSwapWithUsdFees(this.environment.api, this.httpClient, id, prices)
   }
 
   /**
